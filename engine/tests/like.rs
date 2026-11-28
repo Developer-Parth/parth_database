@@ -40,9 +40,9 @@ fn like_escape_makes_wildcards_literal() {
     assert_eq!(count(&db, "SELECT * FROM e WHERE s LIKE 'ü_ï' ESCAPE '!'"), 1);
     assert_eq!(count(&db, "SELECT * FROM e WHERE s LIKE '%' ESCAPE '!'"), 6);
     assert_eq!(count(&db, "SELECT * FROM e WHERE NOT s LIKE '50!%' ESCAPE '!'"), 5);
-    assert!(execute(&db, "SELECT * FROM e WHERE s LIKE 'a!' ESCAPE '!'").is_err());
-    assert!(execute(&db, "SELECT * FROM e WHERE s LIKE 'a' ESCAPE '!!'").is_err());
-    assert!(execute(&db, "SELECT * FROM e WHERE s LIKE 'a' ESCAPE 5").is_err());
+    assert!(execute(&db, "SELECT * FROM e WHERE s LIKE 'a!' ESCAPE '!'").unwrap_err().to_string().contains("ends with the ESCAPE character"));
+    assert!(execute(&db, "SELECT * FROM e WHERE s LIKE 'a' ESCAPE '!!'").unwrap_err().to_string().contains("ESCAPE needs a single character string"));
+    assert!(execute(&db, "SELECT * FROM e WHERE s LIKE 'a' ESCAPE 5").unwrap_err().to_string().contains("ESCAPE needs a single character string"));
     let _ = std::fs::remove_dir_all(&dir);
 } 
 #[test]
