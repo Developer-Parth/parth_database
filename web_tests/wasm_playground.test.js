@@ -63,3 +63,7 @@ wasm.reset();
 const grouped = run("BEGIN; CREATE TABLE t (id INTEGER PRIMARY KEY, g TEXT, v INTEGER); INSERT INTO t VALUES (1, 'a', 1); INSERT INTO t VALUES (2, 'a', 2); INSERT INTO t VALUES (3, 'b', 5); INSERT INTO t VALUES (4, 'b', 6); INSERT INTO t VALUES (5, 'c', 10); SELECT g, SUM(v) FROM t GROUP BY g HAVING SUM(v) > 10 OR COUNT(*) = 1 ORDER BY g; COMMIT;");
 assert.strictEqual(grouped.committed, true);
 assert.deepStrictEqual(grouped.results[6].rows, [["b", 11], ["c", 10]]);
+
+wasm.reset();
+const like = run("BEGIN; CREATE TABLE e (id INTEGER PRIMARY KEY, s TEXT); INSERT INTO e VALUES (1, '50%'), (2, '500'), (3, 'a_b'), (4, 'axb'); SELECT id FROM e WHERE s LIKE '50!%' ESCAPE '!'; SELECT id FROM e WHERE s LIKE 'a!_b' ESCAPE '!'; COMMIT");
+assert.strictEqual(like.committed, true);assert.deepStrictEqual(like.results[2].rows, [[1]]);assert.deepStrictEqual(like.results[3].rows, [[3]]);

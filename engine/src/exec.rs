@@ -425,17 +425,47 @@ pub fn eval(expr: &Expr, context: Option<(&Schema, &[Value])>) -> Result<Value> 
     }
 }
 
-fn like_match(text: &[char], pattern: &[char]) -> bool {
+#[derive(Clone, Copy, PartialEq)]
+enum PatternItem {
+    Any,
+    One,
+    Literal(char),
+}
+
+fn pattern_items(pattern: &[char], escape: Option<char>) -> Result<Vec<PatternItem>> {
+    let mut items = Vec::new();
+    let mut i = 0;
+    while i < pattern.len() {
+        let c = pattern[i];
+        if Some(c) == escape {
+            if i + 1 >= pattern.len() {
+                return fail("LIKE pattern ends with the ESCAPE character");
+            }
+            items.push(PatternItem::Literal(pattern[i + 1]));
+            i += 2;
+            continue;
+        }
+        items.push(match c {
+            '%' => PatternItem::Any,
+            '_' => PatternItem::One,
+            other => PatternItem::Literal(other),
+        });
+        i += 1;
+    }
+    Ok(items)
+}
+
+fn like_match(text: &[char], pattern: &[PatternItem]) -> bool {
     let mut t = 0;
     let mut p = 0;
     let mut star: Option<usize> = None;
     let mut mark = 0;
     while t < text.len() {
-        if p < pattern.len() && pattern[p] == '%' {
+        if p < pattern.len() && pattern[p] == PatternItem::Any {
             star = Some(p);
             mark = t;
             p += 1;
-        } else if p < pattern.len() && (pattern[p] == '_' || pattern[p] == text[t]) {
+        } else if p < pattern.len() && (pattern[p] == PatternItem::One || pattern[p] == PatternItem::Literal(text[t])) {
             p += 1;
             t += 1;
         } else if let Some(s) = star {
@@ -446,7 +476,7 @@ fn like_match(text: &[char], pattern: &[char]) -> bool {
             return false;
         }
     }
-    while p < pattern.len() && pattern[p] == '%' {
+    while p < pattern.len() && pattern[p] == PatternItem::Any {
         p += 1;
     }
     p == pattern.len()
@@ -469,12 +499,13 @@ fn binary(op: BinOp, l: Value, r: Value) -> Result<Value> {
                 _ => Value::Null,
             })
         }
-        BinOp::Like => match (&l, &r) {
+        BinOp::Like | BinOp::LikeEscape(_) => match (&l, &r) {
             (Value::Null, _) | (_, Value::Null) => Ok(Value::Null),
             (Value::Text(text), Value::Text(pattern)) => {
                 let text: Vec<char> = text.chars().collect();
                 let pattern: Vec<char> = pattern.chars().collect();
-                Ok(Value::Bool(like_match(&text, &pattern)))
+                let items = pattern_items(&pattern, if let BinOp::LikeEscape(c) = op { Some(c) } else { None })?;
+                Ok(Value::Bool(like_match(&text, &items)))
             }
             _ => fail("LIKE needs text on both sides"),
         },

@@ -19,6 +19,7 @@ pub enum BinOp {
     Mul,
     Div,
     Like,
+    LikeEscape(char),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -470,7 +471,19 @@ if self.eat_keyword("IN") { self.expect_symbol("(")?; let mut members: Option<Ex
 if negated { return fail("NOT must be followed by BETWEEN or IN"); }
         if self.eat_keyword("LIKE") {
             let pattern = self.additive()?;
-            return Ok(Expr::Binary(BinOp::Like, Box::new(left), Box::new(pattern)));
+            let op = if self.eat_keyword("ESCAPE") {
+                match self.peek() {
+                    Some(Token::Text(s)) if s.chars().count() == 1 => {
+                        let c = s.chars().next().unwrap_or('\\');
+                        self.pos += 1;
+                        BinOp::LikeEscape(c)
+                    }
+                    _ => return fail("ESCAPE needs a single character string"),
+                }
+            } else {
+                BinOp::Like
+            };
+            return Ok(Expr::Binary(op, Box::new(left), Box::new(pattern)));
         }
         if self.eat_keyword("IS") {
             let negated = self.eat_keyword("NOT");

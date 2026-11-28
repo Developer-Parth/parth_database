@@ -121,3 +121,5 @@ The browser modules are covered by plain node scripts in web_tests: csv, guarded
 ## Limits
 
 Crash safety was tested by killing the process. Behaviour under power loss has not been verified. Aggregate and rollback tests reopen the process, they do not kill it. COUNT(DISTINCT) and text MIN and MAX inside HAVING are covered by tests. Ties in ORDER BY on an aggregate have no defined order.
+
+LIKE supports % and _ wildcards and an optional ESCAPE clause with a single character, for example name LIKE '50!%' ESCAPE '!'. The escape character makes the next character literal. A pattern that ends with the escape character, or an ESCAPE value that is not one character, is rejected. LIKE is case-sensitive. The behaviour is covered by tests in engine/tests/like.rs.

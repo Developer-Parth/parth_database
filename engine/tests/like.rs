@@ -24,7 +24,27 @@ fn like_matches_text_with_wildcards() {
     assert!(execute(&db, "SELECT * FROM u WHERE id LIKE '1'").is_err());
     let _ = std::fs::remove_dir_all(&dir);
 }
- 
+#[test]
+fn like_escape_makes_wildcards_literal() {
+    let dir = std::env::temp_dir().join(format!("pd_like_esc_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let db = Database::open(&dir).unwrap();
+    execute(&db, "CREATE TABLE e (id INT PRIMARY KEY, s TEXT)").unwrap();
+    execute(&db, "INSERT INTO e VALUES (1, '50%'), (2, '500'), (3, 'a_b'), (4, 'axb'), (5, 'a!b'), (6, 'ünï'), (7, NULL)").unwrap();
+    assert_eq!(count(&db, "SELECT * FROM e WHERE s LIKE '50!%' ESCAPE '!'"), 1);
+    assert_eq!(count(&db, "SELECT * FROM e WHERE s LIKE '50%'"), 2);
+    assert_eq!(count(&db, "SELECT * FROM e WHERE s LIKE 'a!_b' ESCAPE '!'"), 1);
+    assert_eq!(count(&db, "SELECT * FROM e WHERE s LIKE 'a_b'"), 3);
+    assert_eq!(count(&db, "SELECT * FROM e WHERE s LIKE 'a!!b' ESCAPE '!'"), 1);
+    assert_eq!(count(&db, "SELECT * FROM e WHERE s LIKE 'a\\_b' ESCAPE '\\'"), 1);
+    assert_eq!(count(&db, "SELECT * FROM e WHERE s LIKE 'ü_ï' ESCAPE '!'"), 1);
+    assert_eq!(count(&db, "SELECT * FROM e WHERE s LIKE '%' ESCAPE '!'"), 6);
+    assert_eq!(count(&db, "SELECT * FROM e WHERE NOT s LIKE '50!%' ESCAPE '!'"), 5);
+    assert!(execute(&db, "SELECT * FROM e WHERE s LIKE 'a!' ESCAPE '!'").is_err());
+    assert!(execute(&db, "SELECT * FROM e WHERE s LIKE 'a' ESCAPE '!!'").is_err());
+    assert!(execute(&db, "SELECT * FROM e WHERE s LIKE 'a' ESCAPE 5").is_err());
+    let _ = std::fs::remove_dir_all(&dir);
+} 
 #[test]
 fn like_filters_update_delete_and_aggregates() {
     let dir = std::env::temp_dir().join(format!("pd_like2_{}", std::process::id()));
