@@ -93,4 +93,4 @@ assert.deepStrictEqual(np.results[2].rows, []);
 assert.deepStrictEqual(np.results[3].rows, []);
 wasm.reset();
 const nt = run("BEGIN; CREATE TABLE m (id INTEGER PRIMARY KEY, s TEXT); INSERT INTO m VALUES (1, 'a'); SELECT id FROM m WHERE id LIKE '1'; COMMIT");
-assert.ok(String(nt.error).includes("LIKE"), JSON.stringify(nt));
+assert.ok(String(nt.error).includes("LIKE needs text on both sides"), JSON.stringify(nt));
