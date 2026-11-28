@@ -76,3 +76,8 @@ const wide = run("BEGIN; CREATE TABLE z (id INTEGER PRIMARY KEY, s TEXT); INSERT
 assert.ok(String(wide.error).includes("ESCAPE needs a single character string"), JSON.stringify(wide));
 const num = run("BEGIN; CREATE TABLE z (id INTEGER PRIMARY KEY, s TEXT); INSERT INTO z VALUES (1, 'a!'); SELECT s FROM z WHERE s LIKE 'a' ESCAPE 5; COMMIT");
 assert.ok(String(num.error).includes("ESCAPE needs a single character string"), JSON.stringify(num));
+wasm.reset();
+const self = run("BEGIN; CREATE TABLE e (id INTEGER PRIMARY KEY, s TEXT); INSERT INTO e VALUES (1, 'a!b'), (2, NULL); SELECT id FROM e WHERE s LIKE 'a!!b' ESCAPE '!'; SELECT id FROM e WHERE NOT s LIKE 'zzz' ESCAPE '!'; COMMIT");
+assert.strictEqual(self.committed, true, JSON.stringify(self));
+assert.deepStrictEqual(self.results[2].rows, [[1]]);
+assert.deepStrictEqual(self.results[3].rows, [[1]]);
