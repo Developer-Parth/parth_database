@@ -98,3 +98,7 @@ wasm.reset();
 const un = run("BEGIN; CREATE TABLE u (id INTEGER PRIMARY KEY, s TEXT); INSERT INTO u VALUES (1, 'abc'), (2, 'abbc'); SELECT id FROM u WHERE s LIKE 'a_c'; COMMIT");
 assert.strictEqual(un.committed, true, JSON.stringify(un));
 assert.deepStrictEqual(un.results[2].rows, [[1]]);
+wasm.reset();
+const sf = run("BEGIN; CREATE TABLE f (id INTEGER PRIMARY KEY, s TEXT); INSERT INTO f VALUES (1, 'xyz'), (2, 'zyx'); SELECT id FROM f WHERE s LIKE '%z'; COMMIT");
+assert.strictEqual(sf.committed, true, JSON.stringify(sf));
+assert.deepStrictEqual(sf.results[2].rows, [[1]]);
