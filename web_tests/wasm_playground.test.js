@@ -66,7 +66,13 @@ assert.deepStrictEqual(grouped.results[6].rows, [["b", 11], ["c", 10]]);
 
 wasm.reset();
 const like = run("BEGIN; CREATE TABLE e (id INTEGER PRIMARY KEY, s TEXT); INSERT INTO e VALUES (1, '50%'), (2, '500'), (3, 'a_b'), (4, 'axb'); SELECT id FROM e WHERE s LIKE '50!%' ESCAPE '!'; SELECT id FROM e WHERE s LIKE 'a!_b' ESCAPE '!'; COMMIT");
-assert.strictEqual(like.committed, true);assert.deepStrictEqual(like.results[2].rows, [[1]]);assert.deepStrictEqual(like.results[3].rows, [[3]]);
+assert.strictEqual(like.committed, true);
+assert.deepStrictEqual(like.results[2].rows, [[1]]);
+assert.deepStrictEqual(like.results[3].rows, [[3]]);
 wasm.reset();
 const esc = run("BEGIN; CREATE TABLE z (id INTEGER PRIMARY KEY, s TEXT); INSERT INTO z VALUES (1, 'a!'); SELECT s FROM z WHERE s LIKE 'a!' ESCAPE '!'; COMMIT");
 assert.ok(String(esc.error).includes("ends with the ESCAPE character"), JSON.stringify(esc));
+const wide = run("BEGIN; CREATE TABLE z (id INTEGER PRIMARY KEY, s TEXT); INSERT INTO z VALUES (1, 'a!'); SELECT s FROM z WHERE s LIKE 'a' ESCAPE '!!'; COMMIT");
+assert.ok(String(wide.error).includes("ESCAPE needs a single character string"), JSON.stringify(wide));
+const num = run("BEGIN; CREATE TABLE z (id INTEGER PRIMARY KEY, s TEXT); INSERT INTO z VALUES (1, 'a!'); SELECT s FROM z WHERE s LIKE 'a' ESCAPE 5; COMMIT");
+assert.ok(String(num.error).includes("ESCAPE needs a single character string"), JSON.stringify(num));
