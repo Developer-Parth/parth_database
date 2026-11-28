@@ -94,3 +94,7 @@ assert.deepStrictEqual(np.results[3].rows, []);
 wasm.reset();
 const nt = run("BEGIN; CREATE TABLE m (id INTEGER PRIMARY KEY, s TEXT); INSERT INTO m VALUES (1, 'a'); SELECT id FROM m WHERE id LIKE '1'; COMMIT");
 assert.ok(String(nt.error).includes("LIKE needs text on both sides"), JSON.stringify(nt));
+wasm.reset();
+const un = run("BEGIN; CREATE TABLE u (id INTEGER PRIMARY KEY, s TEXT); INSERT INTO u VALUES (1, 'abc'), (2, 'abbc'); SELECT id FROM u WHERE s LIKE 'a_c'; COMMIT");
+assert.strictEqual(un.committed, true, JSON.stringify(un));
+assert.deepStrictEqual(un.results[2].rows, [[1]]);
