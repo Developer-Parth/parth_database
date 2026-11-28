@@ -68,4 +68,5 @@ wasm.reset();
 const like = run("BEGIN; CREATE TABLE e (id INTEGER PRIMARY KEY, s TEXT); INSERT INTO e VALUES (1, '50%'), (2, '500'), (3, 'a_b'), (4, 'axb'); SELECT id FROM e WHERE s LIKE '50!%' ESCAPE '!'; SELECT id FROM e WHERE s LIKE 'a!_b' ESCAPE '!'; COMMIT");
 assert.strictEqual(like.committed, true);assert.deepStrictEqual(like.results[2].rows, [[1]]);assert.deepStrictEqual(like.results[3].rows, [[3]]);
 wasm.reset();
-assert.ok(run("CREATE TABLE z (s TEXT); SELECT s FROM z WHERE s LIKE 'a!' ESCAPE '!'").error);
+const esc = run("BEGIN; CREATE TABLE z (id INTEGER PRIMARY KEY, s TEXT); INSERT INTO z VALUES (1, 'a!'); SELECT s FROM z WHERE s LIKE 'a!' ESCAPE '!'; COMMIT");
+assert.ok(String(esc.error).includes("ends with the ESCAPE character"), JSON.stringify(esc));
