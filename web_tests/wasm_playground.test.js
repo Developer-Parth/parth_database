@@ -86,3 +86,8 @@ const cs = run("BEGIN; CREATE TABLE c (id INTEGER PRIMARY KEY, s TEXT); INSERT I
 assert.strictEqual(cs.committed, true, JSON.stringify(cs));
 assert.deepStrictEqual(cs.results[2].rows, []);
 assert.deepStrictEqual(cs.results[3].rows, [[1]]);
+wasm.reset();
+const np = run("BEGIN; CREATE TABLE n (id INTEGER PRIMARY KEY, s TEXT); INSERT INTO n VALUES (1, 'a'); SELECT id FROM n WHERE s LIKE NULL; SELECT id FROM n WHERE NOT s LIKE NULL; COMMIT");
+assert.strictEqual(np.committed, true, JSON.stringify(np));
+assert.deepStrictEqual(np.results[2].rows, []);
+assert.deepStrictEqual(np.results[3].rows, []);
