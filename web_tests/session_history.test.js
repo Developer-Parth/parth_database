@@ -250,6 +250,32 @@ function staleTables() {
     assert.strictEqual(app.el("tables-empty").textContent, "No tables yet.");
   });
 }
+function staleRows() {
+  var release;
+  var held = new Promise(function (r) { release = r; });
+  var app = boot(null, function (url) {
+    if (url.indexOf("http://a/api/tables/from_a/rows") === 0) {
+      return { gate: held, body: { columns: [{ name: "id", type: "INT" }], rows: [[1]], total: 1 } };
+    }
+    if (url.indexOf("http://a/api/tables") === 0) {
+      return { body: { tables: [{ name: "from_a", columns: [{ name: "id", type: "INT" }] }] } };
+    }
+    return okRoutes(url);
+  });
+  app.el("server").value = "http://a/";
+  app.el("token").value = "demo-token";
+  fire(app.el("connect"), "submit");
+  return flush().then(flush).then(function () {
+    fire(app.el("tables").children[0].children[0], "click");
+    return connect(app, "http://b/");
+  }).then(function () {
+    var before = app.el("rows-wrap").children.length;
+    release();
+    return flush().then(flush).then(flush).then(function () {
+      assert.strictEqual(app.el("rows-wrap").children.length, before);
+    });
+  });
+}
 function sameBaseStale() {
   var release;
   var held = new Promise(function (r) { release = r; });
@@ -295,7 +321,7 @@ function failedThenRemember() {
   });
 }
 
-sessionHistory().then(failedThenDifferentServer).then(rememberedHistory).then(staleConnect).then(staleSuccess).then(staleInflight).then(staleTables).then(sameBaseStale).then(failedThenRemember).then(function () {
+sessionHistory().then(failedThenDifferentServer).then(rememberedHistory).then(staleConnect).then(staleSuccess).then(staleInflight).then(staleTables).then(sameBaseStale).then(failedThenRemember).then(staleRows).then(function () {
   console.log("session history test passed");
 }).catch(function (err) {
   console.error(err);
