@@ -184,8 +184,52 @@ function staleConnect() {
     assert.deepStrictEqual(entries(app), ["SELECT 9"]);
   });
 }
+function sameBaseStale() {
+  var release;
+  var held = new Promise(function (r) { release = r; });
+  var calls = 0;
+  var app = boot(null, function (url) {
+    if (url.indexOf("/api/health") >= 0) {
+      calls += 1;
+      if (calls === 1) { return { gate: held, status: 401, body: { error: "unauthorized" } }; }
+    }
+    return okRoutes(url);
+  });
+  return connect(app, "http://a/").then(function () {
+    return connect(app, "http://a/");
+  }).then(function () {
+    release();
+    return flush();
+  }).then(function () {
+    assert.strictEqual(app.el("status").textContent, "Connected to http://a");
+    return run(app, "SELECT 4");
+  }).then(function () {
+    assert.deepStrictEqual(entries(app), ["SELECT 4"]);
+  });
+}
 
-sessionHistory().then(failedThenDifferentServer).then(rememberedHistory).then(staleConnect).then(function () {
+function failedThenRemember() {
+  var failing = false;
+  var storage = memoryStorage();
+  var app = boot(storage, function (url) {
+    if (failing && url.indexOf("/api/health") >= 0) { return { status: 500, body: { error: "down" } }; }
+    return okRoutes(url);
+  });
+  return connect(app, "http://a/").then(function () {
+    return run(app, "SELECT 1");
+  }).then(function () {
+    failing = true;
+    return connect(app, "http://b/");
+  }).then(function () {
+    assert.strictEqual(app.el("status").textContent, "health check failed");
+    app.el("remember").checked = true;
+    fire(app.el("remember"), "change");
+    assert.strictEqual(storage.getItem("parth_db_history:http://b"), null);
+    assert.notStrictEqual(storage.getItem("parth_db_history:http://a"), null);
+  });
+}
+
+sessionHistory().then(failedThenDifferentServer).then(rememberedHistory).then(staleConnect).then(sameBaseStale).then(failedThenRemember).then(function () {
   console.log("session history test passed");
 }).catch(function (err) {
   console.error(err);

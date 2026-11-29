@@ -201,6 +201,11 @@ function showResult(data) {
 
 var queryHistory = [];
 var historyBase = null;
+var connectSeq = 0;
+
+function persistHistory() {
+  if (historyBase !== null && isRemembering(getStorage())) { saveHistory(getStorage(), historyBase, queryHistory); }
+}
 
 function getStorage() {
   try {
@@ -233,7 +238,7 @@ function switchHistory() {
 
 function rememberQuery(sql) {
   queryHistory = pushHistory(queryHistory, sql);
-  if (isRemembering(getStorage())) { saveHistory(getStorage(), state.base, queryHistory); }
+  persistHistory();
   renderHistory();
 }
 
@@ -260,7 +265,7 @@ function runSql() {
     rowsLatest.invalidate();
     sqlLatest.invalidate();
     state.base = el("server").value.replace(/\/+$/, "");
-    var requestedBase = state.base;
+    var seq = ++connectSeq;
     state.token = el("token").value;
     state.table = "";
     el("result-wrap").textContent = "";
@@ -270,11 +275,11 @@ function runSql() {
       if (!response.ok) { throw new Error("health check failed"); }
       return loadTables();
     }).then(function () {
-      if (state.base !== requestedBase) { return; }
+      if (seq !== connectSeq) { return; }
       setStatus("Connected to " + state.base, "on");
       if (state.base !== historyBase || isRemembering(getStorage())) { switchHistory(); historyBase = state.base; }
     }).catch(function (err) {
-      if (state.base !== requestedBase) { return; }
+      if (seq !== connectSeq) { return; }
       state.token = "";
       showError(err);
       if (!(err instanceof TypeError) && err.status !== 401) { setStatus(err.message, "err"); }
@@ -292,7 +297,7 @@ function runSql() {
   });
   el("clear-history").addEventListener("click", function () {
     queryHistory = [];
-    saveHistory(getStorage(), state.base, queryHistory);
+    persistHistory();
     renderHistory();
   });
   queryHistory = [];
@@ -301,7 +306,7 @@ function runSql() {
     var storage = getStorage();
     setRemembering(storage, el("remember").checked);
     if (el("remember").checked) {
-      saveHistory(storage, state.base, queryHistory);
+      persistHistory();
     } else {
       forgetAll(storage);
     }
