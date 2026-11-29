@@ -253,3 +253,41 @@ fn large_value_transaction_pairs_are_all_or_nothing_after_hard_kill() {
     drop(second);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn large_value_update_pairs_are_all_or_nothing_after_hard_kill() {
+    let dir = datadir("bigupd");
+    let mut server = start(&dir);
+    let addr = server.addr;
+    assert_eq!(try_sql(addr, "CREATE TABLE a (id INT PRIMARY KEY, body TEXT)").unwrap().0, 200);
+    assert_eq!(try_sql(addr, "CREATE TABLE b (id INT PRIMARY KEY, body TEXT)").unwrap().0, 200);
+    let seed = format!("BEGIN; INSERT INTO a VALUES (1, '{}'); INSERT INTO b VALUES (1, '{}'); COMMIT;", big_body(0), big_body(0));
+    assert_eq!(try_sql(addr, &seed).unwrap().0, 200);
+    let acked = Arc::new(AtomicUsize::new(0));
+    let counter = acked.clone();
+    let writer = thread::spawn(move || {
+        for r in 1..100000usize {
+            let body = big_body(r);
+            let script = format!("BEGIN; UPDATE a SET body = '{}' WHERE id = 1; UPDATE b SET body = '{}' WHERE id = 1; COMMIT;", body, body);
+            match try_sql(addr, &script) {
+                Some((200, _)) => counter.store(r, Ordering::SeqCst),
+                _ => break,
+            }
+        }
+    });
+    kill_when_acked(&mut server, &acked, 20);
+    writer.join().unwrap();
+    let confirmed = acked.load(Ordering::SeqCst);
+    let second = start(&dir);
+    let holds = |t: &str, r: usize| {
+        let sql = format!("SELECT COUNT(*) FROM {} WHERE id = 1 AND body = '{}'", t, big_body(r));
+        rows(second.addr, &sql)[0][0] == 1.0
+    };
+    let in_a = [confirmed, confirmed + 1].iter().copied().find(|r| holds("a", *r));
+    assert!(in_a.is_some());
+    assert!(holds("b", in_a.unwrap()));
+    assert_eq!(rows(second.addr, "SELECT id FROM a").len(), 1);
+    assert_eq!(rows(second.addr, "SELECT id FROM b").len(), 1);
+    drop(second);
+    let _ = std::fs::remove_dir_all(&dir);
+}
