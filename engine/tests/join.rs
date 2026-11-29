@@ -50,4 +50,13 @@ fn unsupported_join_forms_are_rejected() {
     }
 }
 
-#[test]fn join_where_filters_on_both_tables() {let db = seeded("where");let r = execute(&db, "SELECT users.name, orders.item FROM users JOIN orders ON users.id = orders.user_id WHERE orders.item = 'pen'").unwrap();assert_eq!(r.rows.len(), 1);let r = execute(&db, "SELECT users.name, orders.item FROM users JOIN orders ON users.id = orders.user_id WHERE users.name = 'ann' AND orders.item = 'ink'").unwrap();assert_eq!(r.rows.len(), 1);let r = execute(&db, "SELECT users.name FROM users JOIN orders ON users.id = orders.user_id WHERE orders.item = 'nothing'").unwrap();assert_eq!(r.rows.len(), 0);}
+#[test]
+fn join_where_filters_on_both_tables() {
+    let db = seeded("where");
+    let r = execute(&db, "SELECT users.name, orders.item FROM users JOIN orders ON users.id = orders.user_id WHERE orders.item = 'pen'").unwrap();
+    assert_eq!(r.rows.len(), 1);
+    let r = execute(&db, "SELECT users.name, orders.item FROM users JOIN orders ON users.id = orders.user_id WHERE users.name = 'ann' AND orders.item = 'ink'").unwrap();
+    assert_eq!(r.rows.len(), 1);
+    let r = execute(&db, "SELECT users.name FROM users JOIN orders ON users.id = orders.user_id WHERE orders.item = 'nothing'").unwrap();
+    assert_eq!(r.rows.len(), 0);
+}
