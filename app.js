@@ -11,6 +11,7 @@ var sqlLatest = createLatest();
   }
 
   function request(method, path, body) {
+    var issued = connectSeq;
     var options = { method: method, headers: { Authorization: "Bearer " + state.token } };
     if (body !== undefined) {
       options.headers["Content-Type"] = "application/json";
@@ -26,6 +27,7 @@ var sqlLatest = createLatest();
           err.status = response.status;
           throw err;
         }
+        if (issued !== connectSeq) { return data; }
         document.body.classList.remove("stale");
         setStatus("Connected to " + state.base, "on");
         return data;
