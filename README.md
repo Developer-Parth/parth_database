@@ -23,7 +23,7 @@ From the engine folder run cargo build --release, and cargo test for the engine 
 
 ## What is tested
 
-At the last full run all engine tests and all web tests passed. Crash tests use a hard kill of the process followed by a reopen. Aggregate and rollback tests reopen the process.
+At the last full run all engine tests and all web tests passed. Crash tests use a hard kill of the process followed by a reopen. Aggregate and rollback tests reopen the process. The seven tests in engine/tests/crash.rs kill the server process after acknowledged writes and check the reopened data, including two-table insert, update and delete transactions with 1500 byte values. That is a process kill, not a power loss test.
 
 ## Not verified or not supported
 
