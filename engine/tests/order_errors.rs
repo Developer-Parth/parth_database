@@ -12,3 +12,5 @@ fn group_by_rejects_non_grouping_order_column() { let db = seeded("g3"); assert!
 fn group_by_rejects_order_column_outside_select_list() { let db = seeded("g4"); assert!(err(&db, "SELECT COUNT(*) FROM t GROUP BY a ORDER BY a").contains("ORDER BY column must be in the select list")); }
 #[test]
 fn distinct_rejects_two_order_keys() { let db = seeded("d2"); assert!(err(&db, "SELECT DISTINCT a, b FROM t ORDER BY a, b").contains("SELECT DISTINCT takes one ORDER BY column")); }
+#[test]
+fn aggregate_without_group_by_rejects_order_by() { let db = seeded("a1"); assert!(err(&db, "SELECT COUNT(*) FROM t ORDER BY a").contains("ORDER BY is not supported with aggregates")); }
