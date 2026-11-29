@@ -62,6 +62,7 @@ pub enum Statement {
         order_by: Vec<(String, bool)>,
         limit: Option<usize>, offset: usize,
     },
+    Join { left: String, right: String, left_col: String, right_col: String, projection: Projection },
     Update { table: String, sets: Vec<(String, Expr)>, filter: Option<Expr> },
     Delete { table: String, filter: Option<Expr> },
 }
@@ -316,6 +317,14 @@ let distinct = self.eat_keyword("DISTINCT"); if distinct { if func != AggFunc::C
         Ok(Statement::Insert { table, columns, rows })
     }
 
+    fn join_select(&mut self, left: String, projection: Projection) -> Result<Statement> {
+        let right = self.identifier()?;
+        self.expect_keyword("ON")?;
+        let left_col = self.identifier()?;
+        self.expect_symbol("=")?;
+        let right_col = self.identifier()?;
+        Ok(Statement::Join { left, right, left_col, right_col, projection })
+    }
     fn select(&mut self) -> Result<Statement> {
 let distinct = self.eat_keyword("DISTINCT");
         let projection = if self.eat_symbol("*") {
@@ -325,6 +334,7 @@ let distinct = self.eat_keyword("DISTINCT");
         };        self.expect_keyword("FROM")?;
 let projection = if distinct { match projection { Projection::Columns(names) => Projection::Distinct(names), Projection::All => return fail("SELECT DISTINCT * is not supported, list the columns"), _ => return fail("SELECT DISTINCT supports only plain column lists"), } } else { projection };
         let table = self.identifier()?;
+        if self.eat_keyword("JOIN") { return self.join_select(table, projection); }
         let filter = self.where_clause()?;
         let group_by = if self.eat_keyword("GROUP") {
             self.expect_keyword("BY")?;

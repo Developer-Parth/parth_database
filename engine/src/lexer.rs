@@ -23,7 +23,7 @@ pub fn tokenize(input: &str) -> Result<Vec<Token>> {
             i += 1;
         } else if c.is_ascii_alphabetic() || c == '_' {
             let start = i;
-            while i < chars.len() && (chars[i].is_ascii_alphanumeric() || chars[i] == '_') {
+            while i < chars.len() && (chars[i].is_ascii_alphanumeric() || chars[i] == '_' || (chars[i] == '.' && i + 1 < chars.len() && chars[i + 1].is_ascii_alphabetic())) {
                 i += 1;
             }
             tokens.push(Token::Word(chars[start..i].iter().collect()));

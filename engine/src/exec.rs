@@ -44,8 +44,65 @@ pub fn run(db: &Database, statement: Statement) -> Result<QueryResult> {
         }
         Statement::Update { table, sets, filter } => update(db, &table, sets, filter),
         Statement::Delete { table, filter } => delete(db, &table, filter),
+        Statement::Join { left, right, left_col, right_col, projection } => join(db, &left, &right, &left_col, &right_col, projection),
     }
 }
+fn join_column(name: &str, left: &str, right: &str, ls: &Schema, rs: &Schema) -> Result<(bool, usize)> {
+    if let Some((table, column)) = name.split_once('.') {
+        if table == left { return column_position(ls, column).map(|i| (false, i)); }
+        if table == right { return column_position(rs, column).map(|i| (true, i)); }
+        return fail(format!("unknown table in {name}"));
+    }
+    match (ls.column_index(name), rs.column_index(name)) {
+        (Some(i), None) => Ok((false, i)),
+        (None, Some(i)) => Ok((true, i)),
+        (Some(_), Some(_)) => fail(format!("ambiguous column: {name}")),
+        (None, None) => fail(format!("no such column: {name}")),
+    }
+}
+fn join(db: &Database, left: &str, right: &str, left_col: &str, right_col: &str, projection: Projection) -> Result<QueryResult> {
+    let ls = db.schema(left)?;
+    let rs = db.schema(right)?;
+    let a = join_column(left_col, left, right, &ls, &rs)?;
+    let b = join_column(right_col, left, right, &ls, &rs)?;
+    if a.0 == b.0 { return fail("JOIN condition must compare one column from each table"); }
+    let (li, ri) = if a.0 { (b.1, a.1) } else { (a.1, b.1) };
+    let mut picks: Vec<(bool, usize)> = Vec::new();
+    let mut columns: Vec<String> = Vec::new();
+    match projection {
+        Projection::All => {
+            for (i, c) in ls.columns.iter().enumerate() { picks.push((false, i)); columns.push(c.name.clone()); }
+            for (i, c) in rs.columns.iter().enumerate() { picks.push((true, i)); columns.push(c.name.clone()); }
+        }
+        Projection::Columns(names) => {
+            for name in names {
+                picks.push(join_column(&name, left, right, &ls, &rs)?);
+                columns.push(name.split_once('.').map(|(_, c)| c.to_string()).unwrap_or(name.clone()));
+            }
+        }
+        _ => return fail("JOIN supports only * or a column list"),
+    }
+    let left_rows = bounded_rows(db, left, MAX_MATERIALIZED_ROWS, MAX_MATERIALIZED_BYTES)?;
+    let right_rows = bounded_rows(db, right, MAX_MATERIALIZED_ROWS, MAX_MATERIALIZED_BYTES)?;
+    let mut index: std::collections::HashMap<String, Vec<usize>> = std::collections::HashMap::new();
+    for (n, row) in right_rows.iter().enumerate() {
+        if row[ri] != Value::Null { index.entry(format!("{:?}", row[ri])).or_default().push(n); }
+    }
+    let mut rows: Vec<Vec<Value>> = Vec::new();
+    let mut truncated = false;
+    for lrow in &left_rows {
+        if lrow[li] == Value::Null { continue; }
+        let Some(hits) = index.get(&format!("{:?}", lrow[li])) else { continue };
+        for &n in hits {
+            if rows.len() >= MAX_MATERIALIZED_ROWS { truncated = true; break; }
+            let rrow = &right_rows[n];
+            rows.push(picks.iter().map(|&(r, i)| if r { rrow[i].clone() } else { lrow[i].clone() }).collect());
+        }
+    }
+    Ok(QueryResult { columns, rows, affected: 0, truncated })
+}
+
+
 
 fn column_position(schema: &Schema, name: &str) -> Result<usize> {
     match schema.column_index(name) {

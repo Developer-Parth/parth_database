@@ -11,7 +11,6 @@ fn unsupported_constructs_are_errors_not_silent_results() {
     execute(&db, "CREATE TABLE u (id INT PRIMARY KEY, s TEXT)").unwrap();
     execute(&db, "INSERT INTO u VALUES (1, 'abc')").unwrap();
     let unsupported = [
-        "SELECT * FROM t JOIN u ON t.id = u.id",
         "SELECT * FROM t UNION SELECT * FROM t",
         "SELECT n FROM t GROUP BY n HAVING n > 1",
     ];

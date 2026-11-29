@@ -27,7 +27,7 @@ At the last full run all engine tests and all web tests passed. Crash tests use 
 
 ## Not verified or not supported
 
-Power-loss durability is not verified. JOIN and UNION are rejected, and so is unsupported SQL in general. LIKE is case-sensitive. The 1,000,000 row and 128 MiB bound limits materialized results and is not a heap cap. Every table needs a PRIMARY KEY. The demo token in start.cmd is for local demo use only.
+Power-loss durability is not verified. UNION is rejected, and so is unsupported SQL in general. LIKE is case-sensitive. The 1,000,000 row and 128 MiB bound limits materialized results and is not a heap cap. Every table needs a PRIMARY KEY. The demo token in start.cmd is for local demo use only. JOIN is an inner equi-join of two tables, with no WHERE, ORDER BY, LIMIT or GROUP BY and no aggregates (engine/tests/join.rs).
 
 ## Docs
 
