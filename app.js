@@ -129,8 +129,10 @@ var sqlLatest = createLatest();
   }
 
   function loadTables() {
+    var issued = connectSeq;
     return request("GET", "/api/tables").then(function (data) {
       var list = el("tables");
+      if (issued !== connectSeq) { return; }
       list.textContent = "";
       el("tables-empty").textContent = data.tables.length ? "" : "No tables yet.";
       data.tables.forEach(function (t) {
