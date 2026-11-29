@@ -22,7 +22,7 @@
 - A database that holds only small values keeps the old layout. Downgrading to an older build after storing a large value is not supported. Reading the old row decoder shows it returns a decode error for such a head instead of looping, but no old binary was run against a new file.
 - Internal B-tree nodes are not merged after deletes.
 - One writer at a time. A script can use BEGIN, COMMIT and ROLLBACK (parser.rs, txn.rs; test txn.rs). There is no savepoint syntax.
-- No UNION, savepoints, secondary indexes or ALTER. GROUP BY, aggregates and HAVING are supported (exec.rs, aggregate.rs; test aggregate_recovery.rs). JOIN is an inner equi-join of two tables using a hash join over rows bounded by the materialization cap; NULL keys never match (exec.rs, parser.rs; test join.rs).
+- No UNION, savepoints, secondary indexes or ALTER. GROUP BY, aggregates and HAVING are supported (exec.rs, aggregate.rs; test aggregate_recovery.rs). JOIN is an inner equi-join of two tables using a hash join over rows bounded by the materialization cap; NULL keys never match (exec.rs, parser.rs; test join.rs). A JOIN may carry a WHERE on qualified table.column names (test join.rs).
 - The containing directory is not explicitly synced when the data file is created or migrated, and no test covers that step. Power-loss durability is unverified.
 
 ## HTTP API

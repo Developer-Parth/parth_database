@@ -62,7 +62,7 @@ pub enum Statement {
         order_by: Vec<(String, bool)>,
         limit: Option<usize>, offset: usize,
     },
-    Join { left: String, right: String, left_col: String, right_col: String, projection: Projection },
+    Join { left: String, right: String, left_col: String, right_col: String, projection: Projection, filter: Option<Expr> },
     Update { table: String, sets: Vec<(String, Expr)>, filter: Option<Expr> },
     Delete { table: String, filter: Option<Expr> },
 }
@@ -323,7 +323,8 @@ let distinct = self.eat_keyword("DISTINCT"); if distinct { if func != AggFunc::C
         let left_col = self.identifier()?;
         self.expect_symbol("=")?;
         let right_col = self.identifier()?;
-        Ok(Statement::Join { left, right, left_col, right_col, projection })
+        let filter = self.where_clause()?;
+        Ok(Statement::Join { left, right, left_col, right_col, projection, filter })
     }
     fn select(&mut self) -> Result<Statement> {
 let distinct = self.eat_keyword("DISTINCT");

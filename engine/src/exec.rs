@@ -44,7 +44,7 @@ pub fn run(db: &Database, statement: Statement) -> Result<QueryResult> {
         }
         Statement::Update { table, sets, filter } => update(db, &table, sets, filter),
         Statement::Delete { table, filter } => delete(db, &table, filter),
-        Statement::Join { left, right, left_col, right_col, projection } => join(db, &left, &right, &left_col, &right_col, projection),
+        Statement::Join { left, right, left_col, right_col, projection, filter } => join(db, &left, &right, &left_col, &right_col, projection, filter),
     }
 }
 fn join_column(name: &str, left: &str, right: &str, ls: &Schema, rs: &Schema) -> Result<(bool, usize)> {
@@ -60,7 +60,7 @@ fn join_column(name: &str, left: &str, right: &str, ls: &Schema, rs: &Schema) ->
         (None, None) => fail(format!("no such column: {name}")),
     }
 }
-fn join(db: &Database, left: &str, right: &str, left_col: &str, right_col: &str, projection: Projection) -> Result<QueryResult> {
+fn join(db: &Database, left: &str, right: &str, left_col: &str, right_col: &str, projection: Projection, filter: Option<Expr>) -> Result<QueryResult> {
     let ls = db.schema(left)?;
     let rs = db.schema(right)?;
     let a = join_column(left_col, left, right, &ls, &rs)?;
@@ -82,6 +82,7 @@ fn join(db: &Database, left: &str, right: &str, left_col: &str, right_col: &str,
         }
         _ => return fail("JOIN supports only * or a column list"),
     }
+let combined = Schema { name: String::new(), primary_key: 0, columns: ls.columns.iter().map(|c| Column { name: format!("{}.{}", left, c.name), ty: c.ty.clone() }).chain(rs.columns.iter().map(|c| Column { name: format!("{}.{}", right, c.name), ty: c.ty.clone() })).collect() };if let Some(f) = &filter { check_columns(f, &combined)?; }
     let left_rows = bounded_rows(db, left, MAX_MATERIALIZED_ROWS, MAX_MATERIALIZED_BYTES)?;
     let right_rows = bounded_rows(db, right, MAX_MATERIALIZED_ROWS, MAX_MATERIALIZED_BYTES)?;
     let mut index: std::collections::HashMap<String, Vec<usize>> = std::collections::HashMap::new();
@@ -96,6 +97,7 @@ fn join(db: &Database, left: &str, right: &str, left_col: &str, right_col: &str,
         for &n in hits {
             if rows.len() >= MAX_MATERIALIZED_ROWS { truncated = true; break; }
             let rrow = &right_rows[n];
+if let Some(f) = &filter { let mut full = lrow.clone(); full.extend(rrow.iter().cloned()); if !passes(f, &combined, &full)? { continue; } }
             rows.push(picks.iter().map(|&(r, i)| if r { rrow[i].clone() } else { lrow[i].clone() }).collect());
         }
     }
