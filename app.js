@@ -273,6 +273,7 @@ function runSql() {
     setStatus("Connecting", "off");
     fetch(state.base + "/api/health").then(function (response) {
       if (!response.ok) { throw new Error("health check failed"); }
+      if (seq !== connectSeq) { return; }
       return loadTables();
     }).then(function () {
       if (seq !== connectSeq) { return; }
