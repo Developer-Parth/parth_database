@@ -206,3 +206,50 @@ fn transaction_commit_is_all_or_nothing_after_hard_kill() {
 }
 
 #[test] fn aggregates_over_transaction_pairs_are_consistent_after_hard_kill() { let dir = datadir("aggpairs"); let mut server = start(&dir); let addr = server.addr; assert_eq!(try_sql(addr, "CREATE TABLE p (id INT PRIMARY KEY, k INT, side INT)").unwrap().0, 200); let acked = Arc::new(AtomicUsize::new(0)); let counter = acked.clone(); let writer = thread::spawn(move || { for k in 1..100000usize { let script = format!("BEGIN; INSERT INTO p VALUES ({}, {}, 0); INSERT INTO p VALUES ({}, {}, 1); COMMIT;", k, k, k + 1000000, k); match try_sql(addr, &script) { Some((200, _)) => counter.store(k, Ordering::SeqCst), _ => break, } } }); kill_when_acked(&mut server, &acked, 30); writer.join().unwrap(); let confirmed = acked.load(Ordering::SeqCst) as f64; let second = start(&dir); let sides = rows(second.addr, "SELECT side, COUNT(*) FROM p GROUP BY side ORDER BY side"); assert_eq!(sides.len(), 2); assert_eq!(sides[0][1], sides[1][1]); assert!(sides[0][1] >= confirmed); let lone = rows(second.addr, "SELECT k FROM p GROUP BY k HAVING COUNT(*) = 1"); assert_eq!(lone.len(), 0); let distinct = rows(second.addr, "SELECT COUNT(DISTINCT k) FROM p"); assert_eq!(distinct[0][0], sides[0][1]); drop(second); let _ = std::fs::remove_dir_all(&dir); }
+
+fn big_body(k: usize) -> String {
+    let mut s = format!("body{}_", k);
+    while s.len() < 1500 {
+        s.push('x');
+    }
+    s
+}
+
+#[test]
+fn large_value_transaction_pairs_are_all_or_nothing_after_hard_kill() {
+    let dir = datadir("bigpair");
+    let mut server = start(&dir);
+    let addr = server.addr;
+    assert_eq!(try_sql(addr, "CREATE TABLE a (id INT PRIMARY KEY, body TEXT)").unwrap().0, 200);
+    assert_eq!(try_sql(addr, "CREATE TABLE b (id INT PRIMARY KEY, body TEXT)").unwrap().0, 200);
+    let acked = Arc::new(AtomicUsize::new(0));
+    let counter = acked.clone();
+    let writer = thread::spawn(move || {
+        for k in 1..100000usize {
+            let body = big_body(k);
+            let script = format!("BEGIN; INSERT INTO a VALUES ({}, '{}'); INSERT INTO b VALUES ({}, '{}'); COMMIT;", k, body, k, body);
+            match try_sql(addr, &script) {
+                Some((200, _)) => counter.store(k, Ordering::SeqCst),
+                _ => break,
+            }
+        }
+    });
+    kill_when_acked(&mut server, &acked, 20);
+    writer.join().unwrap();
+    let confirmed = acked.load(Ordering::SeqCst);
+
+    let second = start(&dir);
+    let a = rows(second.addr, "SELECT id FROM a ORDER BY id");
+    let b = rows(second.addr, "SELECT id FROM b ORDER BY id");
+    assert_eq!(a.len(), b.len());
+    assert!(a.len() >= confirmed && a.len() <= confirmed + 1);
+    for k in 1..=a.len() {
+        for table in ["a", "b"] {
+            let sql = format!("SELECT COUNT(*) FROM {} WHERE id = {} AND body = '{}'", table, k, big_body(k));
+            let found = rows(second.addr, &sql);
+            assert_eq!(found[0][0], 1.0);
+        }
+    }
+    drop(second);
+    let _ = std::fs::remove_dir_all(&dir);
+}
