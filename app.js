@@ -28,7 +28,6 @@ var sqlLatest = createLatest();
         }
         document.body.classList.remove("stale");
         setStatus("Connected to " + state.base, "on");
-      switchHistory();
         return data;
       });
     });
@@ -201,6 +200,7 @@ function showResult(data) {
   }
 
 var queryHistory = [];
+var historyBase = null;
 
 function getStorage() {
   try {
@@ -260,6 +260,7 @@ function runSql() {
     rowsLatest.invalidate();
     sqlLatest.invalidate();
     state.base = el("server").value.replace(/\/+$/, "");
+    var requestedBase = state.base;
     state.token = el("token").value;
     state.table = "";
     el("result-wrap").textContent = "";
@@ -269,9 +270,11 @@ function runSql() {
       if (!response.ok) { throw new Error("health check failed"); }
       return loadTables();
     }).then(function () {
+      if (state.base !== requestedBase) { return; }
       setStatus("Connected to " + state.base, "on");
-      switchHistory();
+      if (state.base !== historyBase || isRemembering(getStorage())) { switchHistory(); historyBase = state.base; }
     }).catch(function (err) {
+      if (state.base !== requestedBase) { return; }
       state.token = "";
       showError(err);
       if (!(err instanceof TypeError) && err.status !== 401) { setStatus(err.message, "err"); }
