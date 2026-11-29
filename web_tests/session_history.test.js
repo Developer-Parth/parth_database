@@ -276,6 +276,27 @@ function staleRows() {
     });
   });
 }
+function staleSql() {
+  var release;
+  var held = new Promise(function (r) { release = r; });
+  var app = boot(null, function (url) {
+    if (url.indexOf("http://a/api/sql") === 0) {
+      return { gate: held, body: { results: [{ columns: ["n"], rows: [[1]] }], committed: true } };
+    }
+    return okRoutes(url);
+  });
+  return connect(app, "http://a/").then(function () {
+    return run(app, "SELECT 1");
+  }).then(function () {
+    return connect(app, "http://b/");
+  }).then(function () {
+    release();
+    return flush().then(flush).then(flush);
+  }).then(function () {
+    assert.strictEqual(app.el("message").textContent, "");
+    assert.strictEqual(app.el("result-wrap").children.length, 0);
+  });
+}
 function sameBaseStale() {
   var release;
   var held = new Promise(function (r) { release = r; });
@@ -321,7 +342,7 @@ function failedThenRemember() {
   });
 }
 
-sessionHistory().then(failedThenDifferentServer).then(rememberedHistory).then(staleConnect).then(staleSuccess).then(staleInflight).then(staleTables).then(sameBaseStale).then(failedThenRemember).then(staleRows).then(function () {
+sessionHistory().then(failedThenDifferentServer).then(rememberedHistory).then(staleConnect).then(staleSuccess).then(staleInflight).then(staleTables).then(sameBaseStale).then(failedThenRemember).then(staleRows).then(staleSql).then(function () {
   console.log("session history test passed");
 }).catch(function (err) {
   console.error(err);
