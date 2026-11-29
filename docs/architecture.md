@@ -21,15 +21,16 @@
 - check() verifies chunk key shape, lengths, checksums, missing or extra chunks and the recorded chunk count, and reports Corrupt on any mismatch.
 - A database that holds only small values keeps the old layout. Downgrading to an older build after storing a large value is not supported. Reading the old row decoder shows it returns a decode error for such a head instead of looping, but no old binary was run against a new file.
 - Internal B-tree nodes are not merged after deletes.
-- One writer at a time. No multi-statement transactions.
-- No JOIN, GROUP BY, aggregates, secondary indexes or ALTER.
+- One writer at a time. A script can use BEGIN, COMMIT and ROLLBACK (parser.rs, txn.rs; test txn.rs). There is no savepoint syntax.
+- No JOIN, UNION, savepoints, secondary indexes or ALTER. GROUP BY, aggregates and HAVING are supported (exec.rs, aggregate.rs; test aggregate_recovery.rs).
+- The containing directory is not explicitly synced when the data file is created or migrated, and no test covers that step. Power-loss durability is unverified.
 
 ## HTTP API
 - Endpoints: GET /api/health, GET /api/tables, GET /api/tables/{name}/rows, POST /api/sql.
 - The server uses only the Rust standard library. Request bodies are limited to 1 MB. Statements run one at a time.
 
 ## Security boundary
-- PARTH_DB_TOKEN is required. The server exits with code 2 if it is missing or shorter than 16 characters. The server never generates a token.
+- PARTH_DB_TOKEN is required. The server exits with code 2 if it is missing. A token shorter than 16 characters is rejected at startup, which prints "cannot start server" and exits with code 1. The server never generates a token.
 - All endpoints except /api/health need `Authorization: Bearer <token>`.
 - The server binds to loopback only unless PARTH_DB_ALLOW_REMOTE is set.
 - There is no TLS and no rate limiting. CORS allows any origin, so the token is the only protection. Do not expose the server to an untrusted network.
