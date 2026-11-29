@@ -291,3 +291,51 @@ fn large_value_update_pairs_are_all_or_nothing_after_hard_kill() {
     drop(second);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+
+#[test]
+fn large_value_delete_pairs_are_all_or_nothing_after_hard_kill() {
+    let dir = datadir("bigdel");
+    let mut server = start(&dir);
+    let addr = server.addr;
+    assert_eq!(try_sql(addr, "CREATE TABLE a (id INT PRIMARY KEY, body TEXT)").unwrap().0, 200);
+    assert_eq!(try_sql(addr, "CREATE TABLE b (id INT PRIMARY KEY, body TEXT)").unwrap().0, 200);
+    let total = 100usize;
+    let mut seed = String::from("BEGIN;");
+    for k in 1..=total {
+        let body = big_body(k);
+        seed.push_str(&format!(" INSERT INTO a VALUES ({}, '{}'); INSERT INTO b VALUES ({}, '{}');", k, body, k, body));
+    }
+    seed.push_str(" COMMIT;");
+    assert_eq!(try_sql(addr, &seed).unwrap().0, 200);
+    let acked = Arc::new(AtomicUsize::new(0));
+    let counter = acked.clone();
+    let writer = thread::spawn(move || {
+        for k in 1..=total {
+            let script = format!("BEGIN; DELETE FROM a WHERE id = {}; DELETE FROM b WHERE id = {}; COMMIT;", k, k);
+            match try_sql(addr, &script) {
+                Some((200, _)) => counter.store(k, Ordering::SeqCst),
+                _ => break,
+            }
+        }
+    });
+    kill_when_acked(&mut server, &acked, 20);
+    writer.join().unwrap();
+    let confirmed = acked.load(Ordering::SeqCst);
+    let second = start(&dir);
+    let a = rows(second.addr, "SELECT id FROM a ORDER BY id");
+    let b = rows(second.addr, "SELECT id FROM b ORDER BY id");
+    assert_eq!(a.len(), b.len());    
+    assert!(a.len() <= total - confirmed && a.len() + 1 >= total - confirmed);
+    for i in 0..a.len() {
+        assert_eq!(a[i][0], b[i][0]);
+        let id = a[i][0] as usize;
+        assert!(id > confirmed);
+        for table in ["a", "b"] {
+            let sql = format!("SELECT COUNT(*) FROM {} WHERE id = {} AND body = '{}'", table, id, big_body(id));
+            assert_eq!(rows(second.addr, &sql)[0][0], 1.0);
+        }
+    }
+    drop(second);
+    let _ = std::fs::remove_dir_all(&dir);
+}
