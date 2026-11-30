@@ -44,7 +44,7 @@ pub fn run(db: &Database, statement: Statement) -> Result<QueryResult> {
         }
         Statement::Update { table, sets, filter } => update(db, &table, sets, filter),
         Statement::Delete { table, filter } => delete(db, &table, filter),
-        Statement::Join { left, right, left_col, right_col, projection, filter } => join(db, &left, &right, &left_col, &right_col, projection, filter),
+        Statement::Join { left, right, left_col, right_col, projection, filter, limit } => join(db, &left, &right, &left_col, &right_col, projection, filter, limit),
     }
 }
 fn join_column(name: &str, left: &str, right: &str, ls: &Schema, rs: &Schema) -> Result<(bool, usize)> {
@@ -60,7 +60,7 @@ fn join_column(name: &str, left: &str, right: &str, ls: &Schema, rs: &Schema) ->
         (None, None) => fail(format!("no such column: {name}")),
     }
 }
-fn join(db: &Database, left: &str, right: &str, left_col: &str, right_col: &str, projection: Projection, filter: Option<Expr>) -> Result<QueryResult> {
+fn join(db: &Database, left: &str, right: &str, left_col: &str, right_col: &str, projection: Projection, filter: Option<Expr>, limit: Option<usize>) -> Result<QueryResult> {
     let ls = db.schema(left)?;
     let rs = db.schema(right)?;
     let a = join_column(left_col, left, right, &ls, &rs)?;
@@ -101,6 +101,7 @@ if let Some(f) = &filter { let mut full = lrow.clone(); full.extend(rrow.iter().
             rows.push(picks.iter().map(|&(r, i)| if r { rrow[i].clone() } else { lrow[i].clone() }).collect());
         }
     }
+    let rows: Vec<_> = match limit { Some(n) => rows.into_iter().take(n).collect(), None => rows };
     Ok(QueryResult { columns, rows, affected: 0, truncated })
 }
 

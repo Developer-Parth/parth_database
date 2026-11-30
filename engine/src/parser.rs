@@ -62,7 +62,7 @@ pub enum Statement {
         order_by: Vec<(String, bool)>,
         limit: Option<usize>, offset: usize,
     },
-    Join { left: String, right: String, left_col: String, right_col: String, projection: Projection, filter: Option<Expr> },
+    Join { left: String, right: String, left_col: String, right_col: String, projection: Projection, filter: Option<Expr>, limit: Option<usize> },
     Update { table: String, sets: Vec<(String, Expr)>, filter: Option<Expr> },
     Delete { table: String, filter: Option<Expr> },
 }
@@ -324,8 +324,10 @@ let distinct = self.eat_keyword("DISTINCT"); if distinct { if func != AggFunc::C
         self.expect_symbol("=")?;
         let right_col = self.identifier()?;
         let filter = self.where_clause()?;
-        Ok(Statement::Join { left, right, left_col, right_col, projection, filter })
+        let limit = self.limit_clause()?;
+        Ok(Statement::Join { left, right, left_col, right_col, projection, filter, limit })
     }
+    fn limit_clause(&mut self) -> Result<Option<usize>> { if !self.eat_keyword("LIMIT") { return Ok(None); } match self.peek() { Some(Token::Int(n)) if *n >= 0 => { let n = *n as usize; self.pos += 1; Ok(Some(n)) } _ => fail("LIMIT needs a non-negative integer") } }
     fn select(&mut self) -> Result<Statement> {
 let distinct = self.eat_keyword("DISTINCT");
         let projection = if self.eat_symbol("*") {
