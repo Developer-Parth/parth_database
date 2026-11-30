@@ -169,3 +169,17 @@ fn semicolons_inside_quoted_text_do_not_split_statements() {
     assert_eq!(done[1].rows[0][0], Value::Text("a;b; COMMIT; c".into()));
     let _ = std::fs::remove_dir_all(dir);
 }
+
+#[test]
+fn failed_statement_inside_a_transaction_leaves_no_partial_changes() {
+    let (db, dir) = seeded("midfail");
+    let failed = execute_script(
+        &db,
+        "BEGIN; UPDATE users SET name = 'zed' WHERE id = 1; INSERT INTO users VALUES (2, 'dup'); COMMIT;",
+    );
+    assert!(failed.is_err());
+    assert_eq!(count(&db, "users"), Value::Int(3));
+    let rows = q(&db, "SELECT name FROM users WHERE id = 1").rows;
+    assert_eq!(rows[0][0], Value::Text("alan".into()));
+    let _ = std::fs::remove_dir_all(dir);
+}
