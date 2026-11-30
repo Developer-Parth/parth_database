@@ -132,3 +132,41 @@ fn database_rows_persist_and_large_rows_are_stored() {
     db.store().check().unwrap();
     let _ = fs::remove_dir_all(&d);
 }
+#[test]
+fn updates_and_deletes_survive_repeated_reopen() {
+    let d = tmpdir("churn");
+    let schema = Schema {
+        name: "notes".into(),
+        columns: vec![Column { name: "id".into(), ty: ColumnType::Int }, Column { name: "body".into(), ty: ColumnType::Text }],
+        primary_key: 0,
+    };
+    {
+        let db = Database::open(&d).unwrap();
+        db.create_table(schema).unwrap();
+        for i in 0..300i64 {
+            db.insert("notes", &[Value::Int(i), Value::Text(format!("v1 {i}"))]).unwrap();
+        }
+        for i in (0..300i64).filter(|i| i % 2 == 0) {
+            assert!(db.update("notes", &Value::Int(i), &[Value::Int(i), Value::Text(format!("v2 {i}"))]).unwrap());
+        }
+        for i in (0..300i64).filter(|i| i % 3 == 0) {
+            assert!(db.delete("notes", &Value::Int(i)).unwrap());
+        }
+        assert!(!db.delete("notes", &Value::Int(0)).unwrap());
+    }
+    for _ in 0..2 {
+        let db = Database::open(&d).unwrap();
+        assert_eq!(db.scan("notes").unwrap().len(), 200);
+        for i in 0..300i64 {
+            let row = db.get("notes", &Value::Int(i)).unwrap();
+            if i % 3 == 0 {
+                assert!(row.is_none());
+            } else {
+                let want = if i % 2 == 0 { format!("v2 {i}") } else { format!("v1 {i}") };
+                assert_eq!(row.unwrap()[1], Value::Text(want));
+            }
+        }
+        db.store().check().unwrap();
+    }
+    let _ = fs::remove_dir_all(&d);
+}
