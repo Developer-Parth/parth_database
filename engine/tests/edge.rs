@@ -149,3 +149,37 @@ fn create_table_rejects_bad_definitions() {
     assert_eq!(q(&db, "SELECT * FROM t").rows.len(), 1);
     let _ = std::fs::remove_dir_all(&dir);
 }
+#[test]
+fn bad_inserts_leave_table_unchanged() {
+    let dir = temp_dir("badins");
+    let db = Database::open(&dir).unwrap();
+    q(&db, "CREATE TABLE t (id INT PRIMARY KEY, v TEXT)");
+    q(&db, "INSERT INTO t VALUES (1, 'a')");
+    assert!(execute(&db, "INSERT INTO t VALUES (1, 'dup')").is_err());
+    assert!(execute(&db, "INSERT INTO t VALUES (NULL, 'nopk')").is_err());
+    assert!(execute(&db, "INSERT INTO t VALUES (2)").is_err());
+    assert!(execute(&db, "INSERT INTO t VALUES (3, 'a', 'extra')").is_err());
+    assert!(execute(&db, "INSERT INTO t VALUES (4, 'ok'), (1, 'dup')").is_err());
+    let result = q(&db, "SELECT id, v FROM t");
+    assert_eq!(result.rows.len(), 1);
+    assert_eq!(result.rows[0][1], Value::Text("a".to_string()));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+#[test]
+fn bad_updates_and_deletes_change_nothing() {
+    let dir = temp_dir("badupd");
+    let db = Database::open(&dir).unwrap();
+    q(&db, "CREATE TABLE t (id INT PRIMARY KEY, n INT, v TEXT)");
+    q(&db, "INSERT INTO t VALUES (1, 10, 'a'), (2, 20, 'b'), (3, 30, 'c')");
+    assert!(execute(&db, "UPDATE t SET nope = 1").is_err());
+    assert!(execute(&db, "UPDATE t SET n = 'text'").is_err());
+    assert!(execute(&db, "UPDATE t SET id = 1 WHERE id = 2").is_err());
+    assert!(execute(&db, "DELETE FROM t WHERE nope = 1").is_err());
+    assert!(execute(&db, "DELETE FROM missing").is_err());
+    let result = q(&db, "SELECT SUM(n) FROM t");
+    assert_eq!(result.rows[0][0], Value::Int(60));
+    q(&db, "UPDATE t SET n = 0 WHERE id = 99");
+    q(&db, "DELETE FROM t WHERE id = 99");
+    assert_eq!(q(&db, "SELECT * FROM t").rows.len(), 3);
+    let _ = std::fs::remove_dir_all(&dir);
+}
