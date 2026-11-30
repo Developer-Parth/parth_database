@@ -85,3 +85,20 @@ let top = ids(&db, &format!("SELECT id, k FROM t ORDER BY k{} LIMIT 12 OFFSET 2"
 assert_eq!(top, full[2..14].to_vec());
 }
 }
+
+#[test]
+fn top_window_orders_large_integers_exactly_beyond_2_pow_53() {
+    let db = table_of("big", 0);
+    execute(&db, "INSERT INTO t VALUES (1, 9007199254740993), (2, 9007199254740992)").unwrap();
+    let asc = ids(&db, "SELECT k FROM t ORDER BY k ASC");
+    assert_eq!(asc, vec!["Int(9007199254740992)", "Int(9007199254740993)"]);
+    let top = ids(&db, "SELECT k FROM t ORDER BY k DESC LIMIT 1");
+    assert_eq!(top, vec!["Int(9007199254740993)"]);
+}
+
+#[test]
+fn real_literals_are_rejected_from_integer_columns_beyond_2_pow_53() {
+    let db = table_of("bigmix", 0);
+    let ins = execute(&db, "INSERT INTO t VALUES (1, 9007199254740992.0)");
+    assert!(ins.is_err());
+}

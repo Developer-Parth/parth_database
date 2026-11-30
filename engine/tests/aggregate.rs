@@ -119,3 +119,24 @@ fn real_sum_that_is_not_finite_is_an_error() {
     assert!(execute(&db, "SELECT AVG(x) FROM r").is_err());
     let _ = std::fs::remove_dir_all(dir);
 }
+
+#[test]
+fn minimums_and_maximums_stay_exact_beyond_2_pow_53() {
+    let dir = temp_dir("minmax_big");
+    let db = Database::open(&dir).unwrap();
+    q(&db, "CREATE TABLE big (id INT PRIMARY KEY, v INT)");
+    q(&db, "INSERT INTO big VALUES (1, 9007199254740993), (2, 9007199254740992)");
+    assert_eq!(single(&db, "SELECT MAX(v) FROM big"), Value::Int(9007199254740993));
+    assert_eq!(single(&db, "SELECT MIN(v) FROM big"), Value::Int(9007199254740992));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn integer_sums_stay_exact_beyond_2_pow_53() {
+    let dir = temp_dir("sum_big");
+    let db = Database::open(&dir).unwrap();
+    q(&db, "CREATE TABLE big (id INT PRIMARY KEY, v INT)");
+    q(&db, "INSERT INTO big VALUES (1, 9007199254740993), (2, 9007199254740992)");
+    assert_eq!(single(&db, "SELECT SUM(v) FROM big"), Value::Int(18014398509481985));
+    let _ = std::fs::remove_dir_all(&dir);
+}
