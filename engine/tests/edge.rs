@@ -405,3 +405,18 @@ fn column_alias_is_rejected() {
     assert!(execute(&db, "SELECT n AS amount FROM t").is_err());
     let _ = std::fs::remove_dir_all(&dir);
 }
+#[test]
+fn limit_zero_and_offset_past_end_return_no_rows() {
+    let dir = temp_dir("limitzero");
+    let db = Database::open(&dir).unwrap();
+    q(&db, "CREATE TABLE t (id INT PRIMARY KEY, n INT)");
+    q(&db, "INSERT INTO t VALUES (1, 10), (2, 20), (3, 30)");
+    let zero = q(&db, "SELECT id FROM t ORDER BY id LIMIT 0");
+    assert!(zero.rows.is_empty());
+    let past = q(&db, "SELECT id FROM t ORDER BY id LIMIT 5 OFFSET 10");
+    assert!(past.rows.is_empty());
+    let tail = q(&db, "SELECT id FROM t ORDER BY id LIMIT 5 OFFSET 2");
+    assert_eq!(tail.rows.len(), 1);
+    assert_eq!(tail.rows[0][0], Value::Int(3));
+    let _ = std::fs::remove_dir_all(&dir);
+}
