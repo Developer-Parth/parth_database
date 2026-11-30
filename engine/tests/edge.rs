@@ -267,3 +267,22 @@ fn trailing_semicolon_and_case_insensitive_keywords() {
     assert!(execute(&db, "   ;").is_err());
     let _ = std::fs::remove_dir_all(&dir);
 }
+#[test]
+fn delete_all_then_reinsert_same_keys() {
+    let dir = temp_dir("delreins");
+    let db = Database::open(&dir).unwrap();
+    q(&db, "CREATE TABLE t (id INT PRIMARY KEY, v TEXT)");
+    q(&db, "INSERT INTO t VALUES (1, 'a'), (2, 'b'), (3, 'c')");
+    q(&db, "DELETE FROM t");
+    assert_eq!(q(&db, "SELECT COUNT(*) FROM t").rows[0][0], Value::Int(0));
+    q(&db, "INSERT INTO t VALUES (1, 'z'), (2, 'y')");
+    let result = q(&db, "SELECT id, v FROM t ORDER BY id");
+    assert_eq!(result.rows.len(), 2);
+    assert_eq!(result.rows[0][1], Value::Text("z".to_string()));
+    drop(db);
+    let db = Database::open(&dir).unwrap();
+    let result = q(&db, "SELECT id, v FROM t ORDER BY id");
+    assert_eq!(result.rows.len(), 2);
+    assert_eq!(result.rows[1][1], Value::Text("y".to_string()));
+    let _ = std::fs::remove_dir_all(&dir);
+}
