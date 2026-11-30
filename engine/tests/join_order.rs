@@ -65,3 +65,8 @@ fn join_order_by_qualified_column_sorts_rows() {
 let db = seeded("qualified");
 assert_eq!(items(&db, "ORDER BY orders.item"), vec![text("cap"), text("ink"), text("pen")]);
 }
+#[test]
+fn join_order_by_shared_column_name_is_rejected() {
+let db = seeded("shared");
+assert!(execute(&db, "SELECT users.name, orders.item FROM users JOIN orders ON users.id = orders.user_id ORDER BY id").is_err());
+}
