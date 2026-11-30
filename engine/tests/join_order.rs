@@ -126,3 +126,15 @@ assert_eq!(forward.rows, vec![vec![Value::Int(1)], vec![Value::Int(2)]]);
 let reverse = execute(&db, "SELECT zero_real.id FROM zero_real JOIN zero_int ON zero_real.v = zero_int.id ORDER BY zero_real.id").unwrap();
 assert_eq!(reverse.rows, forward.rows);
 }
+
+#[test]
+fn distinct_and_group_by_treat_signed_zero_as_one_value() {
+let db = seeded("signedzerogroup");
+execute(&db, "CREATE TABLE zero_vals (id INT PRIMARY KEY, v REAL)").unwrap();
+execute(&db, "INSERT INTO zero_vals VALUES (1, 0.0), (2, -0.0)").unwrap();
+let distinct = execute(&db, "SELECT DISTINCT v FROM zero_vals").unwrap();
+assert_eq!(distinct.rows.len(), 1);
+let grouped = execute(&db, "SELECT v, COUNT(*) FROM zero_vals GROUP BY v").unwrap();
+assert_eq!(grouped.rows.len(), 1);
+assert_eq!(grouped.rows[0][1], Value::Int(2));
+}
