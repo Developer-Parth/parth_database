@@ -183,3 +183,41 @@ fn bad_updates_and_deletes_change_nothing() {
     assert_eq!(q(&db, "SELECT * FROM t").rows.len(), 3);
     let _ = std::fs::remove_dir_all(&dir);
 }
+#[test]
+fn limit_and_offset_edges() {
+    let dir = temp_dir("limedge");
+    let db = Database::open(&dir).unwrap();
+    q(&db, "CREATE TABLE t (id INT PRIMARY KEY, v TEXT)");
+    q(&db, "INSERT INTO t VALUES (1, 'a'), (2, 'b'), (3, 'c'), (4, 'd')");
+    assert_eq!(q(&db, "SELECT id FROM t ORDER BY id LIMIT 0").rows.len(), 0);
+    assert_eq!(q(&db, "SELECT id FROM t ORDER BY id LIMIT 100").rows.len(), 4);
+    assert_eq!(q(&db, "SELECT id FROM t ORDER BY id LIMIT 2 OFFSET 3").rows.len(), 1);
+    assert_eq!(q(&db, "SELECT id FROM t ORDER BY id LIMIT 2 OFFSET 4").rows.len(), 0);
+    assert_eq!(q(&db, "SELECT id FROM t ORDER BY id LIMIT 2 OFFSET 99").rows.len(), 0);
+    let result = q(&db, "SELECT id FROM t ORDER BY id DESC LIMIT 1 OFFSET 1");
+    assert_eq!(result.rows[0][0], Value::Int(3));
+    assert!(execute(&db, "SELECT id FROM t LIMIT -1").is_err());
+    assert!(execute(&db, "SELECT id FROM t LIMIT 'x'").is_err());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+#[test]
+fn aggregates_on_empty_and_all_null_tables() {
+    let dir = temp_dir("aggempty");
+    let db = Database::open(&dir).unwrap();
+    q(&db, "CREATE TABLE t (id INT PRIMARY KEY, n INT)");
+    let result = q(&db, "SELECT COUNT(*), COUNT(n), SUM(n), MIN(n), MAX(n) FROM t");
+    assert_eq!(result.rows.len(), 1);
+    assert_eq!(result.rows[0][0], Value::Int(0));
+    assert_eq!(result.rows[0][1], Value::Int(0));
+    assert_eq!(result.rows[0][2], Value::Null);
+    assert_eq!(result.rows[0][3], Value::Null);
+    assert_eq!(result.rows[0][4], Value::Null);
+    q(&db, "INSERT INTO t VALUES (1, NULL), (2, NULL)");
+    let result = q(&db, "SELECT COUNT(*), COUNT(n), SUM(n), MAX(n) FROM t");
+    assert_eq!(result.rows[0][0], Value::Int(2));
+    assert_eq!(result.rows[0][1], Value::Int(0));
+    assert_eq!(result.rows[0][2], Value::Null);
+    assert_eq!(result.rows[0][3], Value::Null);
+    assert_eq!(q(&db, "SELECT n, COUNT(*) FROM t GROUP BY n").rows.len(), 1);
+    let _ = std::fs::remove_dir_all(&dir);
+}
