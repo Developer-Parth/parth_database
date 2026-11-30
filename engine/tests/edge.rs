@@ -313,3 +313,25 @@ fn like_underscore_matches_one_unicode_character() {
     assert_eq!(result.rows[2][0], Value::Int(3));
     let _ = std::fs::remove_dir_all(&dir);
 }
+#[test]
+fn comparing_int_column_to_text_literal_is_rejected() {
+    let dir = temp_dir("cmptype");
+    let db = Database::open(&dir).unwrap();
+    q(&db, "CREATE TABLE t (id INT PRIMARY KEY, s TEXT)");
+    q(&db, "INSERT INTO t VALUES (1, 'a'), (2, 'b')");
+    assert!(execute(&db, "SELECT id FROM t WHERE id = 'a'").is_err());
+    assert!(execute(&db, "SELECT id FROM t WHERE s = 1").is_err());
+    assert_eq!(q(&db, "SELECT COUNT(*) FROM t").rows[0][0], Value::Int(2));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+#[test]
+fn having_on_aggregate_missing_from_select_list() {
+    let dir = temp_dir("havingmiss");
+    let db = Database::open(&dir).unwrap();
+    q(&db, "CREATE TABLE t (id INT PRIMARY KEY, g TEXT, n INT)");
+    q(&db, "INSERT INTO t VALUES (1, 'a', 1), (2, 'a', 5), (3, 'b', 2), (4, 'c', NULL)");
+    let result = q(&db, "SELECT g FROM t GROUP BY g HAVING SUM(n) > 2 ORDER BY g");
+    assert_eq!(result.rows.len(), 1);
+    assert_eq!(result.rows[0][0], Value::Text("a".to_string()));
+    let _ = std::fs::remove_dir_all(&dir);
+}
