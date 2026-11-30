@@ -138,3 +138,28 @@ let grouped = execute(&db, "SELECT v, COUNT(*) FROM zero_vals GROUP BY v").unwra
 assert_eq!(grouped.rows.len(), 1);
 assert_eq!(grouped.rows[0][1], Value::Int(2));
 }
+
+#[test]
+fn filters_treat_signed_zero_as_equal_to_integer_zero() {
+let db = seeded("signedzerofilter");
+execute(&db, "CREATE TABLE zero_filter (id INT PRIMARY KEY, v REAL)").unwrap();
+execute(&db, "INSERT INTO zero_filter VALUES (1, -0.0), (2, 0.0), (3, 1.5)").unwrap();
+let expected = vec![vec![Value::Int(1)], vec![Value::Int(2)]];
+let equal = execute(&db, "SELECT id FROM zero_filter WHERE v = 0 ORDER BY id").unwrap();
+assert_eq!(equal.rows, expected);
+let member = execute(&db, "SELECT id FROM zero_filter WHERE v IN (0) ORDER BY id").unwrap();
+assert_eq!(member.rows, expected);
+let between = execute(&db, "SELECT id FROM zero_filter WHERE v BETWEEN 0 AND 0 ORDER BY id").unwrap();
+assert_eq!(between.rows, expected);
+}
+
+#[test]
+fn large_integers_compare_exactly_against_reals() {
+let db = seeded("largemixed");
+execute(&db, "CREATE TABLE big_mixed (id INT PRIMARY KEY, v REAL)").unwrap();
+execute(&db, "INSERT INTO big_mixed VALUES (9007199254740993, 9007199254740992.0)").unwrap();
+let greater = execute(&db, "SELECT id FROM big_mixed WHERE id > v").unwrap();
+assert_eq!(greater.rows, vec![vec![Value::Int(9007199254740993)]]);
+let equal = execute(&db, "SELECT id FROM big_mixed WHERE id = v").unwrap();
+assert!(equal.rows.is_empty());
+}

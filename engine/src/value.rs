@@ -12,6 +12,22 @@ pub enum Value {
 #[derive(Debug, PartialEq)]
 pub struct DecodeError(pub &'static str);
 
+fn compare_int_real(i: i64, r: f64) -> Ordering {
+if r.is_nan() {
+return Ordering::Less;
+}
+if r >= 9223372036854775808.0 {
+return Ordering::Less;
+}
+if r < -9223372036854775808.0 {
+return Ordering::Greater;
+}
+let whole = r.trunc();
+match i.cmp(&(whole as i64)) {
+Ordering::Equal => 0.0f64.total_cmp(&(r - whole + 0.0)),
+other => other,
+}
+}
 impl Value {
     pub fn compare(&self, other: &Value) -> Ordering {
         match (self, other) {
@@ -21,8 +37,8 @@ impl Value {
             (Value::Bool(a), Value::Bool(b)) => a.cmp(b),
             (Value::Int(a), Value::Int(b)) => a.cmp(b),
             (Value::Real(a), Value::Real(b)) => (a + 0.0).total_cmp(&(b + 0.0)),
-            (Value::Int(a), Value::Real(b)) => (*a as f64).total_cmp(&(b + 0.0)),
-            (Value::Real(a), Value::Int(b)) => (a + 0.0).total_cmp(&(*b as f64)),
+            (Value::Int(a), Value::Real(b)) => compare_int_real(*a, *b),
+            (Value::Real(a), Value::Int(b)) => compare_int_real(*b, *a).reverse(),
             (Value::Text(a), Value::Text(b)) => a.cmp(b),
             (a, b) => a.rank().cmp(&b.rank()),
         }
