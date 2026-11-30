@@ -286,3 +286,30 @@ fn delete_all_then_reinsert_same_keys() {
     assert_eq!(result.rows[1][1], Value::Text("y".to_string()));
     let _ = std::fs::remove_dir_all(&dir);
 }
+#[test]
+fn group_by_two_columns_with_null() {
+    let dir = temp_dir("grp2null");
+    let db = Database::open(&dir).unwrap();
+    q(&db, "CREATE TABLE t (id INT PRIMARY KEY, a TEXT, b TEXT, n INT)");
+    q(&db, "INSERT INTO t VALUES (1, 'x', 'p', 1), (2, 'x', 'p', 2), (3, 'x', NULL, 3), (4, 'x', NULL, 4), (5, NULL, 'p', 5)");
+    let result = q(&db, "SELECT a, b, COUNT(*), SUM(n) FROM t GROUP BY a, b");
+    assert_eq!(result.rows.len(), 3);
+    let mut sums: Vec<Value> = result.rows.iter().map(|r| r[3].clone()).collect();
+    sums.sort_by_key(|v| match v {
+        Value::Int(i) => *i,
+        _ => 0,
+    });
+    assert_eq!(sums, vec![Value::Int(3), Value::Int(5), Value::Int(7)]);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+#[test]
+fn like_underscore_matches_one_unicode_character() {
+    let dir = temp_dir("likeuni");
+    let db = Database::open(&dir).unwrap();
+    q(&db, "CREATE TABLE t (id INT PRIMARY KEY, s TEXT)");
+    q(&db, "INSERT INTO t VALUES (1, 'hello'), (2, 'h\u{e9}llo'), (3, 'h\u{1f600}llo'), (4, 'hllo')");
+    let result = q(&db, "SELECT id FROM t WHERE s LIKE 'h_llo' ORDER BY id");
+    assert_eq!(result.rows.len(), 3);
+    assert_eq!(result.rows[2][0], Value::Int(3));
+    let _ = std::fs::remove_dir_all(&dir);
+}
