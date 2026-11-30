@@ -221,3 +221,36 @@ fn aggregates_on_empty_and_all_null_tables() {
     assert_eq!(q(&db, "SELECT n, COUNT(*) FROM t GROUP BY n").rows.len(), 1);
     let _ = std::fs::remove_dir_all(&dir);
 }
+#[test]
+fn empty_string_is_not_null_and_text_compares_bytewise() {
+    let dir = temp_dir("emptystr");
+    let db = Database::open(&dir).unwrap();
+    q(&db, "CREATE TABLE t (id INT PRIMARY KEY, s TEXT)");
+    q(&db, "INSERT INTO t VALUES (1, ''), (2, NULL), (3, 'a'), (4, 'B'), (5, 'b')");
+    assert_eq!(q(&db, "SELECT id FROM t WHERE s IS NULL").rows.len(), 1);
+    assert_eq!(q(&db, "SELECT id FROM t WHERE s IS NOT NULL").rows.len(), 4);
+    assert_eq!(q(&db, "SELECT id FROM t WHERE s = ''").rows.len(), 1);
+    assert_eq!(q(&db, "SELECT id FROM t WHERE s < 'a'").rows.len(), 2);
+    assert_eq!(q(&db, "SELECT id FROM t WHERE s = 'b'").rows.len(), 1);
+    let result = q(&db, "SELECT id FROM t WHERE s IS NOT NULL ORDER BY s");
+    let ids: Vec<Value> = result.rows.iter().map(|r| r[0].clone()).collect();
+    assert_eq!(ids, vec![Value::Int(1), Value::Int(4), Value::Int(3), Value::Int(5)]);
+    assert_eq!(q(&db, "SELECT COUNT(s) FROM t").rows[0][0], Value::Int(4));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+#[test]
+fn in_and_between_with_nulls_and_reversed_bounds() {
+    let dir = temp_dir("inbetw");
+    let db = Database::open(&dir).unwrap();
+    q(&db, "CREATE TABLE t (id INT PRIMARY KEY, n INT)");
+    q(&db, "INSERT INTO t VALUES (1, 5), (2, NULL), (3, 10), (4, 15)");
+    assert_eq!(q(&db, "SELECT id FROM t WHERE n IN (5, 10)").rows.len(), 2);
+    assert_eq!(q(&db, "SELECT id FROM t WHERE n IN (5, NULL)").rows.len(), 1);
+    assert_eq!(q(&db, "SELECT id FROM t WHERE n NOT IN (5, 10)").rows.len(), 1);
+    assert_eq!(q(&db, "SELECT id FROM t WHERE n NOT IN (5, NULL)").rows.len(), 0);
+    assert_eq!(q(&db, "SELECT id FROM t WHERE n BETWEEN 5 AND 10").rows.len(), 2);
+    assert_eq!(q(&db, "SELECT id FROM t WHERE n BETWEEN 10 AND 5").rows.len(), 0);
+    assert_eq!(q(&db, "SELECT id FROM t WHERE n NOT BETWEEN 5 AND 10").rows.len(), 1);
+    assert_eq!(q(&db, "SELECT id FROM t WHERE n != 5").rows.len(), 2);
+    let _ = std::fs::remove_dir_all(&dir);
+}
