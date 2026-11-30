@@ -48,3 +48,14 @@ execute(&db, "INSERT INTO t VALUES (1, 5)").unwrap();
 let upd = execute(&db, "UPDATE t SET v = 9223372036854775808 WHERE id = 1");
 assert!(upd.is_err());
 }
+
+#[test]
+fn where_clauses_compare_integers_exactly_against_reals_beyond_2_pow_53() {
+    let db = open("mixed_where_big");
+    execute(&db, "CREATE TABLE t (id INT PRIMARY KEY, v INT)").unwrap();
+    execute(&db, "INSERT INTO t VALUES (1, 9007199254740993), (2, 9007199254740992)").unwrap();
+    assert_eq!(count(&db, "SELECT id FROM t WHERE v > 9007199254740992.0"), 1);
+    assert_eq!(count(&db, "SELECT id FROM t WHERE v = 9007199254740992.0"), 1);
+    assert_eq!(count(&db, "SELECT id FROM t WHERE v >= 9007199254740994.0"), 0);
+    assert_eq!(count(&db, "SELECT id FROM t WHERE v < 9007199254740994.0"), 2);
+}
