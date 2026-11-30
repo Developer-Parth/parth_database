@@ -44,7 +44,7 @@ pub fn run(db: &Database, statement: Statement) -> Result<QueryResult> {
         }
         Statement::Update { table, sets, filter } => update(db, &table, sets, filter),
         Statement::Delete { table, filter } => delete(db, &table, filter),
-        Statement::Join { left, right, left_col, right_col, projection, filter, order_by, limit } => join(db, &left, &right, &left_col, &right_col, projection, order_by, filter, limit),
+        Statement::Join { left, right, left_col, right_col, projection, filter, order_by, limit, offset } => join(db, &left, &right, &left_col, &right_col, projection, order_by, filter, limit, offset),
     }
 }
 fn join_column(name: &str, left: &str, right: &str, ls: &Schema, rs: &Schema) -> Result<(bool, usize)> {
@@ -60,7 +60,7 @@ fn join_column(name: &str, left: &str, right: &str, ls: &Schema, rs: &Schema) ->
         (None, None) => fail(format!("no such column: {name}")),
     }
 }
-fn join(db: &Database, left: &str, right: &str, left_col: &str, right_col: &str, projection: Projection, order_by: Vec<(String, bool)>, filter: Option<Expr>, limit: Option<usize>) -> Result<QueryResult> {
+fn join(db: &Database, left: &str, right: &str, left_col: &str, right_col: &str, projection: Projection, order_by: Vec<(String, bool)>, filter: Option<Expr>, limit: Option<usize>, offset: usize) -> Result<QueryResult> {
     let ls = db.schema(left)?;
     let rs = db.schema(right)?;
     let a = join_column(left_col, left, right, &ls, &rs)?;
@@ -104,6 +104,7 @@ if let Some(f) = &filter { let mut full = lrow.clone(); full.extend(rrow.iter().
 let mut order_keys: Vec<(usize, bool)> = Vec::new();
 for (name, desc) in &order_by { let bare = name.split_once('.').map(|(_, c)| c).unwrap_or(name.as_str()); match columns.iter().position(|c| c == bare) { Some(i) => order_keys.push((i, *desc)), None => return fail(format!("ORDER BY column must be in the select list: {name}")) } }
 if !order_keys.is_empty() { rows.sort_by(|a, b| { for (i, desc) in &order_keys { let o = a[*i].compare(&b[*i]); if o != std::cmp::Ordering::Equal { return if *desc { o.reverse() } else { o }; } } std::cmp::Ordering::Equal }); }
+rows.drain(..offset.min(rows.len()));
     let rows: Vec<_> = match limit { Some(n) => rows.into_iter().take(n).collect(), None => rows };
     Ok(QueryResult { columns, rows, affected: 0, truncated })
 }

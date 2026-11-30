@@ -62,7 +62,7 @@ pub enum Statement {
         order_by: Vec<(String, bool)>,
         limit: Option<usize>, offset: usize,
     },
-    Join { left: String, right: String, left_col: String, right_col: String, projection: Projection, filter: Option<Expr>, order_by: Vec<(String, bool)>, limit: Option<usize> },
+    Join { left: String, right: String, left_col: String, right_col: String, projection: Projection, filter: Option<Expr>, order_by: Vec<(String, bool)>, limit: Option<usize>, offset: usize },
     Update { table: String, sets: Vec<(String, Expr)>, filter: Option<Expr> },
     Delete { table: String, filter: Option<Expr> },
 }
@@ -326,7 +326,8 @@ let distinct = self.eat_keyword("DISTINCT"); if distinct { if func != AggFunc::C
         let filter = self.where_clause()?;
 let order_by = self.join_order_clause()?;
         let limit = self.limit_clause()?;
-        Ok(Statement::Join { left, right, left_col, right_col, projection, filter, order_by, limit })
+let offset = if self.eat_keyword("OFFSET") { match self.peek() { Some(Token::Int(n)) if *n >= 0 => { let n = *n as usize; self.pos += 1; n } _ => return fail("OFFSET needs a non-negative integer") } } else { 0 };
+        Ok(Statement::Join { left, right, left_col, right_col, projection, filter, order_by, limit, offset })
     }
 fn join_order_clause(&mut self) -> Result<Vec<(String, bool)>> { let mut order_by = Vec::new(); if self.eat_keyword("ORDER") { self.expect_keyword("BY")?; loop { let column = self.identifier()?; let desc = if self.eat_keyword("DESC") { true } else { self.eat_keyword("ASC"); false }; order_by.push((column, desc)); if !self.eat_symbol(",") { break; } } } Ok(order_by) }
     fn limit_clause(&mut self) -> Result<Option<usize>> { if !self.eat_keyword("LIMIT") { return Ok(None); } match self.peek() { Some(Token::Int(n)) if *n >= 0 => { let n = *n as usize; self.pos += 1; Ok(Some(n)) } _ => fail("LIMIT needs a non-negative integer") } }

@@ -70,3 +70,10 @@ fn join_order_by_shared_column_name_is_rejected() {
 let db = seeded("shared");
 assert!(execute(&db, "SELECT users.name, orders.item FROM users JOIN orders ON users.id = orders.user_id ORDER BY id").is_err());
 }
+#[test]
+fn join_offset_skips_rows_after_order() {
+let db = seeded("offset");
+assert_eq!(items(&db, "ORDER BY orders.item LIMIT 2 OFFSET 1"), vec![text("ink"), text("pen")]);
+assert_eq!(items(&db, "ORDER BY orders.item OFFSET 2"), vec![text("pen")]);
+assert!(items(&db, "ORDER BY orders.item OFFSET 5").is_empty());
+}
