@@ -254,3 +254,16 @@ fn in_and_between_with_nulls_and_reversed_bounds() {
     assert_eq!(q(&db, "SELECT id FROM t WHERE n != 5").rows.len(), 2);
     let _ = std::fs::remove_dir_all(&dir);
 }
+#[test]
+fn trailing_semicolon_and_case_insensitive_keywords() {
+    let dir = temp_dir("semicase");
+    let db = Database::open(&dir).unwrap();
+    q(&db, "create table t (id int primary key, v text);");
+    q(&db, "insert into t values (1, 'x');");
+    assert_eq!(q(&db, "select * from t where id = 1;").rows.len(), 1);
+    assert_eq!(q(&db, "SeLeCt Count(*) FrOm t").rows[0][0], Value::Int(1));
+    assert!(execute(&db, "SELECT * FROM t;;").is_err());
+    assert!(execute(&db, "").is_err());
+    assert!(execute(&db, "   ;").is_err());
+    let _ = std::fs::remove_dir_all(&dir);
+}
