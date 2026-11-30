@@ -3,6 +3,13 @@ use crate::parser::{parse, BinOp, Expr, Projection, Statement};
 use crate::aggregate;
 use crate::table::{Column, Database, Schema};
 use crate::value::Value;
+fn join_key(value: &Value) -> String {
+match value {
+Value::Int(n) => format!("number:{}", (*n as f64).to_bits()),
+Value::Real(n) => format!("number:{}", n.to_bits()),
+_ => format!("{:?}", value),
+}
+}
 
 #[derive(Debug, PartialEq)]
 pub struct QueryResult {
@@ -60,7 +67,7 @@ fn join_column(name: &str, left: &str, right: &str, ls: &Schema, rs: &Schema) ->
         (None, None) => fail(format!("no such column: {name}")),
     }
 }
-fn join(db: &Database, left: &str, right: &str, left_col: &str, right_col: &str, projection: Projection, order_by: Vec<(String, bool)>, filter: Option<Expr>, limit: Option<usize>, offset: usize) -> Result<QueryResult> {
+fn join(db: &Database, left: &str,  right: &str, left_col: &str, right_col: &str, projection: Projection, order_by: Vec<(String, bool)>, filter: Option<Expr>, limit: Option<usize>, offset: usize) -> Result<QueryResult> {
     let ls = db.schema(left)?;
     let rs = db.schema(right)?;
     let a = join_column(left_col, left, right, &ls, &rs)?;
@@ -87,20 +94,22 @@ let combined = Schema { name: String::new(), primary_key: 0, columns: ls.columns
     let right_rows = bounded_rows(db, right, MAX_MATERIALIZED_ROWS, MAX_MATERIALIZED_BYTES)?;
     let mut index: std::collections::HashMap<String, Vec<usize>> = std::collections::HashMap::new();
     for (n, row) in right_rows.iter().enumerate() {
-        if row[ri] != Value::Null { index.entry(format!("{:?}", row[ri])).or_default().push(n); }
+        if row[ri] != Value::Null {
+            index.entry(join_key(&row[ri])).or_default().push(n);
+        }
     }
     let mut rows: Vec<Vec<Value>> = Vec::new();
     let mut truncated = false;
     for lrow in &left_rows {
         if lrow[li] == Value::Null { continue; }
-        let Some(hits) = index.get(&format!("{:?}", lrow[li])) else { continue };
+        let Some(hits) = index.get(&join_key(&lrow[li])) else { continue };
         for &n in hits {
+            if lrow[li].compare(&right_rows[n][ri]) != std::cmp::Ordering::Equal { continue; }
             if rows.len() >= MAX_MATERIALIZED_ROWS { truncated = true; break; }
             let rrow = &right_rows[n];
-if let Some(f) = &filter { let mut full = lrow.clone(); full.extend(rrow.iter().cloned()); if !passes(f, &combined, &full)? { continue; } }
+            if let Some(f) = &filter { let mut full = lrow.clone(); full.extend(rrow.iter().cloned()); if !passes(f, &combined, &full)? { continue; } }
             rows.push(picks.iter().map(|&(r, i)| if r { rrow[i].clone() } else { lrow[i].clone() }).collect());
-        }
-    }
+        }    }
 let mut order_keys: Vec<(usize, bool)> = Vec::new();
 for (name, desc) in &order_by { let bare = name.split_once('.').map(|(_, c)| c).unwrap_or(name.as_str()); match columns.iter().position(|c| c == bare) { Some(i) => order_keys.push((i, *desc)), None => return fail(format!("ORDER BY column must be in the select list: {name}")) } }
 if !order_keys.is_empty() { rows.sort_by(|a, b| { for (i, desc) in &order_keys { let o = a[*i].compare(&b[*i]); if o != std::cmp::Ordering::Equal { return if *desc { o.reverse() } else { o }; } } std::cmp::Ordering::Equal }); }

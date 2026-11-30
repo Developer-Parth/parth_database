@@ -87,3 +87,29 @@ fn join_group_by_is_rejected() {
 let db = seeded("joingroup");
 assert!(execute(&db, "SELECT users.name FROM users JOIN orders ON users.id = orders.user_id GROUP BY users.name").is_err());
 }
+#[test]
+fn join_limit_zero_returns_no_rows() {
+let db = seeded("limitzero");
+assert!(items(&db, "ORDER BY orders.item LIMIT 0").is_empty());
+}
+#[test]
+fn join_matches_equal_integer_and_real_keys() {
+let db = seeded("numericjoin");
+execute(&db, "CREATE TABLE weights (id INT PRIMARY KEY, user_id REAL)").unwrap();
+execute(&db, "INSERT INTO weights VALUES (1, 1.0), (2, 2.0), (3, 9.0)").unwrap();
+let result = execute(&db, "SELECT users.name FROM users JOIN weights ON users.id = weights.user_id ORDER BY users.name").unwrap();
+assert_eq!(result.rows, vec![vec![text("ann")], vec![text("bob")]]);
+let reverse = execute(&db, "SELECT users.name FROM weights JOIN users ON weights.user_id = users.id ORDER BY users.name").unwrap();
+assert_eq!(reverse.rows, vec![vec![text("ann")], vec![text("bob")]]);
+}
+
+#[test]
+fn join_does_not_merge_large_integer_keys() {
+let db = seeded("largejoin");
+execute(&db, "CREATE TABLE big_left (id INT PRIMARY KEY)").unwrap();
+execute(&db, "CREATE TABLE big_right (id INT PRIMARY KEY)").unwrap();
+execute(&db, "INSERT INTO big_left VALUES (9007199254740992), (9007199254740993)").unwrap();
+execute(&db, "INSERT INTO big_right VALUES (9007199254740992), (9007199254740993)").unwrap();
+let result = execute(&db, "SELECT big_left.id FROM big_left JOIN big_right ON big_left.id = big_right.id ORDER BY big_left.id").unwrap();
+assert_eq!(result.rows, vec![vec![Value::Int(9007199254740992)], vec![Value::Int(9007199254740993)]]);
+}
