@@ -225,3 +225,23 @@ fn offset_rejects_invalid_values() {
     assert!(execute(&db, "SELECT id FROM users LIMIT 1 OFFSET").is_err());
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn mixed_case_keywords_and_odd_whitespace_parse() {
+    let (db, dir) = seeded("lexer_ws");
+    let plain = q(&db, "SELECT id FROM users WHERE id = 1").rows.len();
+    assert!(plain >= 1);
+    let spaced = q(&db, "select\tid\r\nFrom   users\n\twHeRe id = 1 ;").rows.len();
+    assert_eq!(spaced, plain);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn doubled_single_quotes_round_trip_through_text_columns() {
+    let (db, dir) = seeded("lexer_quote");
+    q(&db, "UPDATE users SET name = 'o''neil' WHERE id = 1");
+    let rows = q(&db, "SELECT name FROM users WHERE id = 1").rows;
+    assert_eq!(rows[0][0], parth_db::value::Value::Text("o'neil".into()));
+    assert!(execute(&db, "SELECT name FROM users WHERE name = 'open").is_err());
+    let _ = std::fs::remove_dir_all(&dir);
+}
