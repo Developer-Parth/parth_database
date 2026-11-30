@@ -77,3 +77,8 @@ assert_eq!(items(&db, "ORDER BY orders.item LIMIT 2 OFFSET 1"), vec![text("ink")
 assert_eq!(items(&db, "ORDER BY orders.item OFFSET 2"), vec![text("pen")]);
 assert!(items(&db, "ORDER BY orders.item OFFSET 5").is_empty());
 }
+#[test]
+fn join_offset_applies_after_where() {
+let db = seeded("offsetwhere");
+assert_eq!(items(&db, "WHERE orders.item > 'cap' ORDER BY orders.item OFFSET 1"), vec![text("pen")]);
+}
