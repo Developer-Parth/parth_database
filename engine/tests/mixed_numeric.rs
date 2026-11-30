@@ -35,3 +35,16 @@ fn integer_literal_in_real_column_dedups_with_real_value() {
     let top: Vec<String> = top.rows.iter().map(|row| format!("{:?}", row[0])).collect();
     assert_eq!(top, vec!["Real(2.5)", "Real(1.0)"]);
 }
+
+#[test]
+fn integer_literals_beyond_i64_range_are_rejected() {
+let db = open("mixed_lit_range");
+execute(&db, "CREATE TABLE t (id INT PRIMARY KEY, v INT)").unwrap();
+let ins = execute(&db, "INSERT INTO t VALUES (1, 9223372036854775808)");
+assert!(ins.is_err());
+let neg = execute(&db, "INSERT INTO t VALUES (2, -9223372036854775809)");
+assert!(neg.is_err());
+execute(&db, "INSERT INTO t VALUES (1, 5)").unwrap();
+let upd = execute(&db, "UPDATE t SET v = 9223372036854775808 WHERE id = 1");
+assert!(upd.is_err());
+}

@@ -163,3 +163,14 @@ assert_eq!(greater.rows, vec![vec![Value::Int(9007199254740993)]]);
 let equal = execute(&db, "SELECT id FROM big_mixed WHERE id = v").unwrap();
 assert!(equal.rows.is_empty());
 }
+
+#[test]
+fn negative_large_integers_compare_exactly_against_reals() {
+let db = seeded("negmixed");
+execute(&db, "CREATE TABLE neg_mixed (id INT PRIMARY KEY, v REAL)").unwrap();
+execute(&db, "INSERT INTO neg_mixed VALUES (-9007199254740993, -9007199254740992.0)").unwrap();
+let less = execute(&db, "SELECT id FROM neg_mixed WHERE id < v").unwrap();
+assert_eq!(less.rows, vec![vec![Value::Int(-9007199254740993)]]);
+let equal = execute(&db, "SELECT id FROM neg_mixed WHERE id = v").unwrap();
+assert!(equal.rows.is_empty());
+}

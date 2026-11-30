@@ -23,3 +23,12 @@ fn repeated_projected_columns_count_against_the_budget() { let db = open("repeat
 fn count_distinct_ignores_nulls_and_merges_duplicates() { let db = open("cd"); execute(&db, "CREATE TABLE t (id INT PRIMARY KEY, n INT, r REAL)").unwrap(); execute(&db, "INSERT INTO t VALUES (1, 5, 5.0), (2, 5, 5.0), (3, NULL, NULL), (4, NULL, 2.5), (5, 7, NULL), (6, NULL, NULL)").unwrap(); assert_eq!(dump(&db, "SELECT COUNT(DISTINCT n) FROM t"), "[[Int(2)]]"); assert_eq!(dump(&db, "SELECT COUNT(DISTINCT r) FROM t"), "[[Int(2)]]"); assert_eq!(dump(&db, "SELECT COUNT(DISTINCT n) FROM t WHERE id > 5"), "[[Int(0)]]"); assert!(execute(&db, "SELECT SUM(DISTINCT n) FROM t").is_err()); assert!(execute(&db, "SELECT COUNT(DISTINCT *) FROM t").is_err()); }
 #[test]
 fn count_distinct_repeats_and_groups_are_independent() { let db = open("cdg"); execute(&db, "CREATE TABLE g (id INT PRIMARY KEY, k INT, v INT, w INT)").unwrap(); execute(&db, "INSERT INTO g VALUES (1, 1, 10, 7), (2, 1, 10, 8), (3, 1, 20, 8), (4, 2, NULL, 9), (5, 2, 30, 9)").unwrap(); assert_eq!(dump(&db, "SELECT COUNT(DISTINCT v), COUNT(DISTINCT w), COUNT(v), COUNT(*) FROM g"), "[[Int(3), Int(3), Int(4), Int(5)]]"); assert_eq!(dump(&db, "SELECT k, COUNT(DISTINCT v), COUNT(DISTINCT w) FROM g GROUP BY k"), "[[Int(1), Int(2), Int(2)], [Int(2), Int(1), Int(1)]]"); }
+#[test]
+fn large_integers_beyond_f64_precision_stay_distinct_and_group_separately() {
+    let db = open("big");
+    execute(&db, "CREATE TABLE t (id INT PRIMARY KEY, n INT)").unwrap();
+    execute(&db, "INSERT INTO t VALUES (1, 9007199254740992)").unwrap();
+    execute(&db, "INSERT INTO t VALUES (2, 9007199254740993)").unwrap();
+    assert_eq!(count(&db, "SELECT DISTINCT n FROM t"), 2);
+    assert_eq!(count(&db, "SELECT n, COUNT(*) FROM t GROUP BY n"), 2);
+}
