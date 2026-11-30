@@ -335,3 +335,13 @@ fn having_on_aggregate_missing_from_select_list() {
     assert_eq!(result.rows[0][0], Value::Text("a".to_string()));
     let _ = std::fs::remove_dir_all(&dir);
 }
+#[test]
+fn distinct_on_two_columns_treats_nulls_as_equal() {
+    let dir = temp_dir("distnull");
+    let db = Database::open(&dir).unwrap();
+    q(&db, "CREATE TABLE t (id INT PRIMARY KEY, a TEXT, b TEXT)");
+    q(&db, "INSERT INTO t VALUES (1, 'x', NULL), (2, 'x', NULL), (3, NULL, NULL), (4, NULL, NULL), (5, 'x', 'y')");
+    let result = q(&db, "SELECT DISTINCT a, b FROM t");
+    assert_eq!(result.rows.len(), 3);
+    let _ = std::fs::remove_dir_all(&dir);
+}
