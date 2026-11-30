@@ -345,3 +345,63 @@ fn distinct_on_two_columns_treats_nulls_as_equal() {
     assert_eq!(result.rows.len(), 3);
     let _ = std::fs::remove_dir_all(&dir);
 }
+#[test]
+fn order_by_places_nulls_consistently_in_both_directions() {
+    let dir = temp_dir("ordnull");
+    let db = Database::open(&dir).unwrap();
+    q(&db, "CREATE TABLE t (id INT PRIMARY KEY, n INT)");
+    q(&db, "INSERT INTO t VALUES (1, 5), (2, NULL), (3, 1), (4, NULL)");
+    let asc = q(&db, "SELECT n FROM t ORDER BY n ASC");
+    let desc = q(&db, "SELECT n FROM t ORDER BY n DESC");
+    assert_eq!(asc.rows.len(), 4);
+    assert_eq!(desc.rows.len(), 4);
+    assert_eq!(asc.rows[0][0], Value::Null);
+    assert_eq!(asc.rows[1][0], Value::Null);
+    assert_eq!(asc.rows[2][0], Value::Int(1));
+    assert_eq!(asc.rows[3][0], Value::Int(5));
+    assert_eq!(desc.rows[0][0], Value::Int(5));
+    assert_eq!(desc.rows[2][0], Value::Null);
+    assert_eq!(desc.rows[3][0], Value::Null);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+#[test]
+fn update_arithmetic_keeps_null_and_survives_reopen() {
+    let dir = temp_dir("updnull");
+    let db = Database::open(&dir).unwrap();
+    q(&db, "CREATE TABLE t (id INT PRIMARY KEY, n INT)");
+    q(&db, "INSERT INTO t VALUES (1, 10), (2, NULL)");
+    q(&db, "UPDATE t SET n = n + 1");
+    let result = q(&db, "SELECT id, n FROM t ORDER BY id");
+    assert_eq!(result.rows[0][1], Value::Int(11));
+    assert_eq!(result.rows[1][1], Value::Null);
+    drop(db);
+    let db = Database::open(&dir).unwrap();
+    let result = q(&db, "SELECT id, n FROM t ORDER BY id");
+    assert_eq!(result.rows[0][1], Value::Int(11));
+    assert_eq!(result.rows[1][1], Value::Null);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+#[test]
+fn delete_by_non_key_predicate_survives_reopen() {
+    let dir = temp_dir("delpred");
+    let db = Database::open(&dir).unwrap();
+    q(&db, "CREATE TABLE t (id INT PRIMARY KEY, tag TEXT)");
+    q(&db, "INSERT INTO t VALUES (1, 'keep'), (2, 'drop'), (3, 'keep'), (4, 'drop')");
+    q(&db, "DELETE FROM t WHERE tag = 'drop'");
+    drop(db);
+    let db = Database::open(&dir).unwrap();
+    let result = q(&db, "SELECT id FROM t ORDER BY id");
+    assert_eq!(result.rows.len(), 2);
+    assert_eq!(result.rows[0][0], Value::Int(1));
+    assert_eq!(result.rows[1][0], Value::Int(3));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+#[test]
+fn column_alias_is_rejected() {
+    let dir = temp_dir("alias");
+    let db = Database::open(&dir).unwrap();
+    q(&db, "CREATE TABLE t (id INT PRIMARY KEY, n INT)");
+    q(&db, "INSERT INTO t VALUES (1, 30), (2, 10), (3, 20)");
+    assert!(execute(&db, "SELECT n AS amount FROM t").is_err());
+    let _ = std::fs::remove_dir_all(&dir);
+}
