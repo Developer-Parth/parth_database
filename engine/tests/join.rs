@@ -60,3 +60,17 @@ fn join_where_filters_on_both_tables() {
     let r = execute(&db, "SELECT users.name FROM users JOIN orders ON users.id = orders.user_id WHERE orders.item = 'nothing'").unwrap();
     assert_eq!(r.rows.len(), 0);
 }
+#[test]
+fn null_join_keys_never_match() {
+    let db = seeded("nulls");
+    execute(&db, "INSERT INTO orders VALUES (14, NULL, 'void'), (15, NULL, 'blank')").unwrap();
+    let r = execute(&db, "SELECT users.name, orders.item FROM users JOIN orders ON users.id = orders.user_id").unwrap();
+    assert_eq!(r.rows.len(), 3);
+    let r = execute(&db, "SELECT orders.item, users.name FROM orders JOIN users ON orders.user_id = users.id").unwrap();
+    assert_eq!(r.rows.len(), 3);
+    let r = execute(&db, "SELECT users.name FROM users JOIN orders ON users.id = orders.user_id WHERE orders.item = 'void'").unwrap();
+    assert_eq!(r.rows.len(), 0);
+    execute(&db, "UPDATE orders SET user_id = NULL WHERE item = 'pen'").unwrap();
+    let r = execute(&db, "SELECT users.name, orders.item FROM users JOIN orders ON users.id = orders.user_id").unwrap();
+    assert_eq!(r.rows.len(), 2);
+}
