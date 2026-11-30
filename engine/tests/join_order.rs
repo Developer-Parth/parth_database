@@ -60,3 +60,8 @@ fn join_order_by_unknown_column_is_rejected() {
 let db = seeded("unknown");
 assert!(execute(&db, "SELECT users.name, orders.item FROM users JOIN orders ON users.id = orders.user_id ORDER BY missing").is_err());
 }
+#[test]
+fn join_order_by_qualified_column_sorts_rows() {
+let db = seeded("qualified");
+assert_eq!(items(&db, "ORDER BY orders.item"), vec![text("cap"), text("ink"), text("pen")]);
+}
