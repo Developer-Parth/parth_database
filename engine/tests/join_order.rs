@@ -113,3 +113,16 @@ execute(&db, "INSERT INTO big_right VALUES (9007199254740992), (9007199254740993
 let result = execute(&db, "SELECT big_left.id FROM big_left JOIN big_right ON big_left.id = big_right.id ORDER BY big_left.id").unwrap();
 assert_eq!(result.rows, vec![vec![Value::Int(9007199254740992)], vec![Value::Int(9007199254740993)]]);
 }
+
+#[test]
+fn join_matches_signed_zero_in_both_directions() {
+let db = seeded("signedzerojoin");
+execute(&db, "CREATE TABLE zero_int (id INT PRIMARY KEY)").unwrap();
+execute(&db, "CREATE TABLE zero_real (id INT PRIMARY KEY, v REAL)").unwrap();
+execute(&db, "INSERT INTO zero_int VALUES (0)").unwrap();
+execute(&db, "INSERT INTO zero_real VALUES (1, -0.0), (2, 0.0)").unwrap();
+let forward = execute(&db, "SELECT zero_real.id FROM zero_int JOIN zero_real ON zero_int.id = zero_real.v ORDER BY zero_real.id").unwrap();
+assert_eq!(forward.rows, vec![vec![Value::Int(1)], vec![Value::Int(2)]]);
+let reverse = execute(&db, "SELECT zero_real.id FROM zero_real JOIN zero_int ON zero_real.v = zero_int.id ORDER BY zero_real.id").unwrap();
+assert_eq!(reverse.rows, forward.rows);
+}

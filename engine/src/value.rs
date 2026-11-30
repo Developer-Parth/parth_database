@@ -20,9 +20,9 @@ impl Value {
             (_, Value::Null) => Ordering::Greater,
             (Value::Bool(a), Value::Bool(b)) => a.cmp(b),
             (Value::Int(a), Value::Int(b)) => a.cmp(b),
-            (Value::Real(a), Value::Real(b)) => a.total_cmp(b),
-            (Value::Int(a), Value::Real(b)) => (*a as f64).total_cmp(b),
-            (Value::Real(a), Value::Int(b)) => a.total_cmp(&(*b as f64)),
+            (Value::Real(a), Value::Real(b)) => (a + 0.0).total_cmp(&(b + 0.0)),
+            (Value::Int(a), Value::Real(b)) => (*a as f64).total_cmp(&(b + 0.0)),
+            (Value::Real(a), Value::Int(b)) => (a + 0.0).total_cmp(&(*b as f64)),
             (Value::Text(a), Value::Text(b)) => a.cmp(b),
             (a, b) => a.rank().cmp(&b.rank()),
         }

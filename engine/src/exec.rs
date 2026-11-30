@@ -6,7 +6,7 @@ use crate::value::Value;
 fn join_key(value: &Value) -> String {
 match value {
 Value::Int(n) => format!("number:{}", (*n as f64).to_bits()),
-Value::Real(n) => format!("number:{}", n.to_bits()),
+Value::Real(n) => format!("number:{}", (*n + 0.0).to_bits()),
 _ => format!("{:?}", value),
 }
 }
