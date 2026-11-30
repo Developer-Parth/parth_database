@@ -82,3 +82,8 @@ fn join_offset_applies_after_where() {
 let db = seeded("offsetwhere");
 assert_eq!(items(&db, "WHERE orders.item > 'cap' ORDER BY orders.item OFFSET 1"), vec![text("pen")]);
 }
+#[test]
+fn join_group_by_is_rejected() {
+let db = seeded("joingroup");
+assert!(execute(&db, "SELECT users.name FROM users JOIN orders ON users.id = orders.user_id GROUP BY users.name").is_err());
+}
