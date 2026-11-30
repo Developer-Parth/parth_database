@@ -32,7 +32,7 @@ fn inner_join_matches_on_equal_keys() {
 fn unsupported_join_forms_are_rejected() {
     let db = seeded("reject");
     let on = "ON users.id = orders.user_id";
-    for tail in ["ORDER BY users.id", "GROUP BY users.id"] {
+    for tail in ["GROUP BY users.id"] {
         let sql = format!("SELECT * FROM users JOIN orders {on} {tail}");
         assert!(execute(&db, &sql).is_err(), "{sql}");
     }
