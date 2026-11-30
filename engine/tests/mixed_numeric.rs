@@ -70,3 +70,16 @@ fn between_in_and_equality_stay_exact_for_integers_beyond_2_pow_53() {
     assert_eq!(count(&db, "SELECT id FROM t WHERE v IN (9007199254740993, 9007199254740994)"), 2);
     assert_eq!(count(&db, "SELECT id FROM t WHERE v NOT BETWEEN 9007199254740993 AND 9007199254740994"), 1);
 }
+
+#[test]
+fn update_and_delete_match_big_integers_exactly() {
+    let db = open("mixed_mutate_big");
+    execute(&db, "CREATE TABLE t (id INT PRIMARY KEY, v INT)").unwrap();
+    execute(&db, "INSERT INTO t VALUES (1, 9007199254740993), (2, 9007199254740992), (3, 9007199254740994)").unwrap();
+    execute(&db, "UPDATE t SET v = 5 WHERE v = 9007199254740993").unwrap();
+    assert_eq!(count(&db, "SELECT id FROM t WHERE v = 5"), 1);
+    assert_eq!(count(&db, "SELECT id FROM t WHERE v = 9007199254740992"), 1);
+    execute(&db, "DELETE FROM t WHERE v = 9007199254740994.0").unwrap();
+    assert_eq!(count(&db, "SELECT id FROM t"), 2);
+    assert_eq!(count(&db, "SELECT id FROM t WHERE v = 9007199254740992"), 1);
+}
