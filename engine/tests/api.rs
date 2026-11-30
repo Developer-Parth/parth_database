@@ -210,3 +210,27 @@ fn rows_endpoint_pages_and_reports_total() {
         assert_eq!(get(bad).0, 400, "{bad}");
     }
 }
+
+#[test]
+fn malformed_requests_do_not_stop_the_server() {
+    let addr = launch("malformed");
+    let (status, _, body) = send(addr, "GET", "/api/tables/missing/rows", Some(TOKEN), "");
+    assert!(status == 400 || status == 404, "{status} {body}");
+    assert!(parse(&body).unwrap().get("error").is_some());
+    let (status, _, body) = send(addr, "GET", "/api/tables/%00/rows", Some(TOKEN), "");
+    assert!(status == 400 || status == 404, "{status} {body}");
+    let (status, result) = sql(addr, "SELECT 1; SELECT 2");
+    assert_eq!(status, 400, "{result:?}");
+    let mut stream = TcpStream::connect(addr).unwrap();
+    stream.write_all(b"POST /api/sql HTTP/1.1\r\nHost: localhost\r\nContent-Length: abc\r\n\r\n").unwrap();
+    let mut raw = String::new();
+    stream.read_to_string(&mut raw).unwrap();
+    assert!(raw.starts_with("HTTP/1.1 400"), "{raw}");
+    let mut stream = TcpStream::connect(addr).unwrap();
+    stream.write_all(b"\x00\x01garbage\r\n\r\n").unwrap();
+    let mut raw = String::new();
+    let _ = stream.read_to_string(&mut raw);
+    let (status, _, body) = send(addr, "GET", "/api/health", None, "");
+    assert_eq!(status, 200);
+    assert_eq!(parse(&body).unwrap().get("status").unwrap().as_str(), Some("ok"));
+}
