@@ -136,3 +136,16 @@ fn quotes_and_unicode_text_round_trip() {
     assert_eq!(result.rows[1][0], Value::Text("नमस्ते".to_string()));
     let _ = std::fs::remove_dir_all(&dir);
 }
+#[test]
+fn create_table_rejects_bad_definitions() {
+    let dir = temp_dir("badddl");
+    let db = Database::open(&dir).unwrap();
+    q(&db, "CREATE TABLE t (id INT PRIMARY KEY, v TEXT)");
+    assert!(execute(&db, "CREATE TABLE t (id INT PRIMARY KEY)").is_err());
+    assert!(execute(&db, "CREATE TABLE d (a INT PRIMARY KEY, a TEXT)").is_err());
+    assert!(execute(&db, "CREATE TABLE p (a INT PRIMARY KEY, b INT PRIMARY KEY)").is_err());
+    assert!(execute(&db, "CREATE TABLE z ()").is_err());
+    q(&db, "INSERT INTO t VALUES (1, 'x')");
+    assert_eq!(q(&db, "SELECT * FROM t").rows.len(), 1);
+    let _ = std::fs::remove_dir_all(&dir);
+}
