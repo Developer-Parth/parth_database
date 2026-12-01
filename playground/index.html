@@ -47,7 +47,7 @@ main > *:nth-child(4) { animation-delay: 0.24s; }
 main > *:nth-child(5) { animation-delay: 0.32s; }
 main > *:nth-child(6) { animation-delay: 0.4s; }
 @keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }@media (prefers-reduced-motion: reduce) { main > * { animation: none; } }
-@media (max-width: 640px) { nav .links { gap: 16px; } h1 { font-size: 34px; } main { padding: 44px 18px 64px; } }
+@media (max-width: 640px) { nav .links { gap: 14px; flex-wrap: wrap; } nav .links a i { display: none; } nav .links a { font-size: 11px; } h1 { font-size: 34px; } main { padding: 44px 18px 64px; } }
 </style>
 </head>
 <body>
