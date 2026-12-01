@@ -377,7 +377,8 @@ GROUP BY g HAVING SUM(v) &gt; 6 ORDER BY g
 <li>Run <code>start.cmd</code>. The server listens on <code>127.0.0.1:8787</code> only and the browser opens the console.</li>
 <li>Press <b>Connect</b> with address <code>127.0.0.1:8787</code> and token <code>reviewer-demo-token-2026</code>.</li>
 <li>Paste these queries one at a time and press <b>Run</b>:
-<pre>CREATE TABLE t (id INT PRIMARY KEY, g TEXT, v INT)INSERT INTO t VALUES (1,'a',10),(2,'a',20),(3,'b',5)
+<pre>CREATE TABLE t (id INT PRIMARY KEY, g TEXT, v INT)
+INSERT INTO t VALUES (1,'a',10),(2,'a',20),(3,'b',5)
 SELECT g, COUNT(*), SUM(v) FROM t GROUP BY g HAVING SUM(v) &gt; 6 ORDER BY g</pre>
 </li>
 </ol>
