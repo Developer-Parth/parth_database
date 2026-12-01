@@ -130,10 +130,10 @@ section { padding: 72px 0; }
 .rule {height: 1px;
 background: var(--line);
 border: 0;
-margin: 0;transform: scaleX(0);
+margin: 0;
 transform-origin: left;
-transition: transform 0.9s cubic-bezier(0.22, 1, 0.36, 1);}
-.rule.in { transform: scaleX(1); }
+}
+
 .sec-head {
 display: grid;
 grid-template-columns: 64px 1fr;gap: 20px;
@@ -370,7 +370,8 @@ SELECT g, COUNT(*), SUM(v) FROM t GROUP BY g HAVING SUM(v) &gt; 6 ORDER BY g</pr
 </div>
 <pre class="rv"><span class="c"># powershell, from the repo root</span>
 cd engine
-$env:PARTH_DB_DIR = "D:\parth_data"$env:PARTH_DB_TOKEN = "&lt;your secret, 16+ characters&gt;"
+$env:PARTH_DB_DIR = "D:\parth_data"
+$env:PARTH_DB_TOKEN = "&lt;your secret, 16+ characters&gt;"
 $env:PARTH_DB_ADDR = "127.0.0.1:8787"
 cargo run</pre>
 <p class="note rv">Then open the <a href="/index.html">web console</a> and connect with the same address and token.</p>
@@ -421,4 +422,4 @@ gsap.from("#play .actions", { y: 20, opacity: 0, duration: 0.8, ease: "power3.ou
 gsap.from("#source pre", { y: 22, opacity: 0, duration: 0.8, ease: "power3.out", scrollTrigger: { trigger: "#source pre", start: "top 88%" } });}
 </script>
 </body>
-</html></script></div></table></nav>
+</html>
