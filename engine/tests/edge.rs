@@ -581,3 +581,12 @@ fn sum_on_empty_table_does_not_panic() { let dir = temp_dir("sumempty"); let db 
 
 #[test]
 fn where_less_than_filters_rows() { let dir = temp_dir("wherelt"); let db = Database::open(&dir).unwrap(); q(&db, "CREATE TABLE t (id INT PRIMARY KEY, n INT)"); q(&db, "INSERT INTO t VALUES (1, 10)"); q(&db, "INSERT INTO t VALUES (2, 20)"); q(&db, "INSERT INTO t VALUES (3, 30)"); let r = q(&db, "SELECT id FROM t WHERE n < 25"); assert_eq!(r.rows.len(), 2); assert_eq!(r.rows[1][0], Value::Int(2)); let _ = std::fs::remove_dir_all(&dir); }
+
+#[test]
+fn reinsert_after_update_of_same_key_is_rejected() { let dir = temp_dir("reinsupd"); let db = Database::open(&dir).unwrap(); q(&db, "CREATE TABLE t (id INT PRIMARY KEY, n INT)"); q(&db, "INSERT INTO t VALUES (1, 10)"); q(&db, "UPDATE t SET n = 11 WHERE id = 1"); assert!(execute(&db, "INSERT INTO t VALUES (1, 12)").is_err()); let _ = std::fs::remove_dir_all(&dir); }
+
+#[test]
+fn many_rows_count_matches_inserts() { let dir = temp_dir("manycnt"); let db = Database::open(&dir).unwrap(); q(&db, "CREATE TABLE t (id INT PRIMARY KEY, n INT)"); for i in 0..50 { q(&db, &format!("INSERT INTO t VALUES ({}, {})", i, i * 2)); } let r = q(&db, "SELECT COUNT(*) FROM t"); assert_eq!(r.rows[0][0], Value::Int(50)); let _ = std::fs::remove_dir_all(&dir); }
+
+#[test]
+fn many_rows_survive_reopen() { let dir = temp_dir("manyreopen"); { let db = Database::open(&dir).unwrap(); q(&db, "CREATE TABLE t (id INT PRIMARY KEY, n INT)"); for i in 0..30 { q(&db, &format!("INSERT INTO t VALUES ({}, {})", i, i)); } } let db = Database::open(&dir).unwrap(); assert_eq!(q(&db, "SELECT COUNT(*) FROM t").rows[0][0], Value::Int(30)); let _ = std::fs::remove_dir_all(&dir); }
