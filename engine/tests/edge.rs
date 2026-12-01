@@ -170,7 +170,10 @@ fn bad_updates_and_deletes_change_nothing() {
     let dir = temp_dir("badupd");
     let db = Database::open(&dir).unwrap();
     q(&db, "CREATE TABLE t (id INT PRIMARY KEY, n INT, v TEXT)");
-    q(&db, "INSERT INTO t VALUES (1, 10, 'a'), (2, 20, 'b'), (3, 30, 'c')");
+    q(
+        &db,
+        "INSERT INTO t VALUES (1, 10, 'a'), (2, 20, 'b'), (3, 30, 'c')",
+    );
     assert!(execute(&db, "UPDATE t SET nope = 1").is_err());
     assert!(execute(&db, "UPDATE t SET n = 'text'").is_err());
     assert!(execute(&db, "UPDATE t SET id = 1 WHERE id = 2").is_err());
@@ -188,12 +191,33 @@ fn limit_and_offset_edges() {
     let dir = temp_dir("limedge");
     let db = Database::open(&dir).unwrap();
     q(&db, "CREATE TABLE t (id INT PRIMARY KEY, v TEXT)");
-    q(&db, "INSERT INTO t VALUES (1, 'a'), (2, 'b'), (3, 'c'), (4, 'd')");
+    q(
+        &db,
+        "INSERT INTO t VALUES (1, 'a'), (2, 'b'), (3, 'c'), (4, 'd')",
+    );
     assert_eq!(q(&db, "SELECT id FROM t ORDER BY id LIMIT 0").rows.len(), 0);
-    assert_eq!(q(&db, "SELECT id FROM t ORDER BY id LIMIT 100").rows.len(), 4);
-    assert_eq!(q(&db, "SELECT id FROM t ORDER BY id LIMIT 2 OFFSET 3").rows.len(), 1);
-    assert_eq!(q(&db, "SELECT id FROM t ORDER BY id LIMIT 2 OFFSET 4").rows.len(), 0);
-    assert_eq!(q(&db, "SELECT id FROM t ORDER BY id LIMIT 2 OFFSET 99").rows.len(), 0);
+    assert_eq!(
+        q(&db, "SELECT id FROM t ORDER BY id LIMIT 100").rows.len(),
+        4
+    );
+    assert_eq!(
+        q(&db, "SELECT id FROM t ORDER BY id LIMIT 2 OFFSET 3")
+            .rows
+            .len(),
+        1
+    );
+    assert_eq!(
+        q(&db, "SELECT id FROM t ORDER BY id LIMIT 2 OFFSET 4")
+            .rows
+            .len(),
+        0
+    );
+    assert_eq!(
+        q(&db, "SELECT id FROM t ORDER BY id LIMIT 2 OFFSET 99")
+            .rows
+            .len(),
+        0
+    );
     let result = q(&db, "SELECT id FROM t ORDER BY id DESC LIMIT 1 OFFSET 1");
     assert_eq!(result.rows[0][0], Value::Int(3));
     assert!(execute(&db, "SELECT id FROM t LIMIT -1").is_err());
@@ -205,7 +229,10 @@ fn aggregates_on_empty_and_all_null_tables() {
     let dir = temp_dir("aggempty");
     let db = Database::open(&dir).unwrap();
     q(&db, "CREATE TABLE t (id INT PRIMARY KEY, n INT)");
-    let result = q(&db, "SELECT COUNT(*), COUNT(n), SUM(n), MIN(n), MAX(n) FROM t");
+    let result = q(
+        &db,
+        "SELECT COUNT(*), COUNT(n), SUM(n), MIN(n), MAX(n) FROM t",
+    );
     assert_eq!(result.rows.len(), 1);
     assert_eq!(result.rows[0][0], Value::Int(0));
     assert_eq!(result.rows[0][1], Value::Int(0));
@@ -226,7 +253,10 @@ fn empty_string_is_not_null_and_text_compares_bytewise() {
     let dir = temp_dir("emptystr");
     let db = Database::open(&dir).unwrap();
     q(&db, "CREATE TABLE t (id INT PRIMARY KEY, s TEXT)");
-    q(&db, "INSERT INTO t VALUES (1, ''), (2, NULL), (3, 'a'), (4, 'B'), (5, 'b')");
+    q(
+        &db,
+        "INSERT INTO t VALUES (1, ''), (2, NULL), (3, 'a'), (4, 'B'), (5, 'b')",
+    );
     assert_eq!(q(&db, "SELECT id FROM t WHERE s IS NULL").rows.len(), 1);
     assert_eq!(q(&db, "SELECT id FROM t WHERE s IS NOT NULL").rows.len(), 4);
     assert_eq!(q(&db, "SELECT id FROM t WHERE s = ''").rows.len(), 1);
@@ -234,7 +264,10 @@ fn empty_string_is_not_null_and_text_compares_bytewise() {
     assert_eq!(q(&db, "SELECT id FROM t WHERE s = 'b'").rows.len(), 1);
     let result = q(&db, "SELECT id FROM t WHERE s IS NOT NULL ORDER BY s");
     let ids: Vec<Value> = result.rows.iter().map(|r| r[0].clone()).collect();
-    assert_eq!(ids, vec![Value::Int(1), Value::Int(4), Value::Int(3), Value::Int(5)]);
+    assert_eq!(
+        ids,
+        vec![Value::Int(1), Value::Int(4), Value::Int(3), Value::Int(5)]
+    );
     assert_eq!(q(&db, "SELECT COUNT(s) FROM t").rows[0][0], Value::Int(4));
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -243,14 +276,43 @@ fn in_and_between_with_nulls_and_reversed_bounds() {
     let dir = temp_dir("inbetw");
     let db = Database::open(&dir).unwrap();
     q(&db, "CREATE TABLE t (id INT PRIMARY KEY, n INT)");
-    q(&db, "INSERT INTO t VALUES (1, 5), (2, NULL), (3, 10), (4, 15)");
+    q(
+        &db,
+        "INSERT INTO t VALUES (1, 5), (2, NULL), (3, 10), (4, 15)",
+    );
     assert_eq!(q(&db, "SELECT id FROM t WHERE n IN (5, 10)").rows.len(), 2);
-    assert_eq!(q(&db, "SELECT id FROM t WHERE n IN (5, NULL)").rows.len(), 1);
-    assert_eq!(q(&db, "SELECT id FROM t WHERE n NOT IN (5, 10)").rows.len(), 1);
-    assert_eq!(q(&db, "SELECT id FROM t WHERE n NOT IN (5, NULL)").rows.len(), 0);
-    assert_eq!(q(&db, "SELECT id FROM t WHERE n BETWEEN 5 AND 10").rows.len(), 2);
-    assert_eq!(q(&db, "SELECT id FROM t WHERE n BETWEEN 10 AND 5").rows.len(), 0);
-    assert_eq!(q(&db, "SELECT id FROM t WHERE n NOT BETWEEN 5 AND 10").rows.len(), 1);
+    assert_eq!(
+        q(&db, "SELECT id FROM t WHERE n IN (5, NULL)").rows.len(),
+        1
+    );
+    assert_eq!(
+        q(&db, "SELECT id FROM t WHERE n NOT IN (5, 10)").rows.len(),
+        1
+    );
+    assert_eq!(
+        q(&db, "SELECT id FROM t WHERE n NOT IN (5, NULL)")
+            .rows
+            .len(),
+        0
+    );
+    assert_eq!(
+        q(&db, "SELECT id FROM t WHERE n BETWEEN 5 AND 10")
+            .rows
+            .len(),
+        2
+    );
+    assert_eq!(
+        q(&db, "SELECT id FROM t WHERE n BETWEEN 10 AND 5")
+            .rows
+            .len(),
+        0
+    );
+    assert_eq!(
+        q(&db, "SELECT id FROM t WHERE n NOT BETWEEN 5 AND 10")
+            .rows
+            .len(),
+        1
+    );
     assert_eq!(q(&db, "SELECT id FROM t WHERE n != 5").rows.len(), 2);
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -290,7 +352,10 @@ fn delete_all_then_reinsert_same_keys() {
 fn group_by_two_columns_with_null() {
     let dir = temp_dir("grp2null");
     let db = Database::open(&dir).unwrap();
-    q(&db, "CREATE TABLE t (id INT PRIMARY KEY, a TEXT, b TEXT, n INT)");
+    q(
+        &db,
+        "CREATE TABLE t (id INT PRIMARY KEY, a TEXT, b TEXT, n INT)",
+    );
     q(&db, "INSERT INTO t VALUES (1, 'x', 'p', 1), (2, 'x', 'p', 2), (3, 'x', NULL, 3), (4, 'x', NULL, 4), (5, NULL, 'p', 5)");
     let result = q(&db, "SELECT a, b, COUNT(*), SUM(n) FROM t GROUP BY a, b");
     assert_eq!(result.rows.len(), 3);
@@ -307,7 +372,10 @@ fn like_underscore_matches_one_unicode_character() {
     let dir = temp_dir("likeuni");
     let db = Database::open(&dir).unwrap();
     q(&db, "CREATE TABLE t (id INT PRIMARY KEY, s TEXT)");
-    q(&db, "INSERT INTO t VALUES (1, 'hello'), (2, 'h\u{e9}llo'), (3, 'h\u{1f600}llo'), (4, 'hllo')");
+    q(
+        &db,
+        "INSERT INTO t VALUES (1, 'hello'), (2, 'h\u{e9}llo'), (3, 'h\u{1f600}llo'), (4, 'hllo')",
+    );
     let result = q(&db, "SELECT id FROM t WHERE s LIKE 'h_llo' ORDER BY id");
     assert_eq!(result.rows.len(), 3);
     assert_eq!(result.rows[2][0], Value::Int(3));
@@ -329,8 +397,14 @@ fn having_on_aggregate_missing_from_select_list() {
     let dir = temp_dir("havingmiss");
     let db = Database::open(&dir).unwrap();
     q(&db, "CREATE TABLE t (id INT PRIMARY KEY, g TEXT, n INT)");
-    q(&db, "INSERT INTO t VALUES (1, 'a', 1), (2, 'a', 5), (3, 'b', 2), (4, 'c', NULL)");
-    let result = q(&db, "SELECT g FROM t GROUP BY g HAVING SUM(n) > 2 ORDER BY g");
+    q(
+        &db,
+        "INSERT INTO t VALUES (1, 'a', 1), (2, 'a', 5), (3, 'b', 2), (4, 'c', NULL)",
+    );
+    let result = q(
+        &db,
+        "SELECT g FROM t GROUP BY g HAVING SUM(n) > 2 ORDER BY g",
+    );
     assert_eq!(result.rows.len(), 1);
     assert_eq!(result.rows[0][0], Value::Text("a".to_string()));
     let _ = std::fs::remove_dir_all(&dir);
@@ -350,7 +424,10 @@ fn order_by_places_nulls_consistently_in_both_directions() {
     let dir = temp_dir("ordnull");
     let db = Database::open(&dir).unwrap();
     q(&db, "CREATE TABLE t (id INT PRIMARY KEY, n INT)");
-    q(&db, "INSERT INTO t VALUES (1, 5), (2, NULL), (3, 1), (4, NULL)");
+    q(
+        &db,
+        "INSERT INTO t VALUES (1, 5), (2, NULL), (3, 1), (4, NULL)",
+    );
     let asc = q(&db, "SELECT n FROM t ORDER BY n ASC");
     let desc = q(&db, "SELECT n FROM t ORDER BY n DESC");
     assert_eq!(asc.rows.len(), 4);
@@ -386,7 +463,10 @@ fn delete_by_non_key_predicate_survives_reopen() {
     let dir = temp_dir("delpred");
     let db = Database::open(&dir).unwrap();
     q(&db, "CREATE TABLE t (id INT PRIMARY KEY, tag TEXT)");
-    q(&db, "INSERT INTO t VALUES (1, 'keep'), (2, 'drop'), (3, 'keep'), (4, 'drop')");
+    q(
+        &db,
+        "INSERT INTO t VALUES (1, 'keep'), (2, 'drop'), (3, 'keep'), (4, 'drop')",
+    );
     q(&db, "DELETE FROM t WHERE tag = 'drop'");
     drop(db);
     let db = Database::open(&dir).unwrap();
@@ -418,5 +498,47 @@ fn limit_zero_and_offset_past_end_return_no_rows() {
     let tail = q(&db, "SELECT id FROM t ORDER BY id LIMIT 5 OFFSET 2");
     assert_eq!(tail.rows.len(), 1);
     assert_eq!(tail.rows[0][0], Value::Int(3));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn reopen_keeps_empty_table_usable() {
+    let dir = temp_dir("emptyreopen");
+    {
+        let db = Database::open(&dir).unwrap();
+        q(&db, "CREATE TABLE t (id INT PRIMARY KEY, n INT)");
+    }
+    let db = Database::open(&dir).unwrap();
+    assert!(q(&db, "SELECT id FROM t").rows.is_empty());
+    q(&db, "INSERT INTO t VALUES (1, 5)");
+    assert_eq!(q(&db, "SELECT id FROM t").rows.len(), 1);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn delete_then_reinsert_same_key() {
+    let dir = temp_dir("delreinsert");
+    let db = Database::open(&dir).unwrap();
+    q(&db, "CREATE TABLE t (id INT PRIMARY KEY, n INT)");
+    q(&db, "INSERT INTO t VALUES (1, 10)");
+    q(&db, "DELETE FROM t WHERE id = 1");
+    assert!(q(&db, "SELECT id FROM t").rows.is_empty());
+    q(&db, "INSERT INTO t VALUES (1, 20)");
+    let r = q(&db, "SELECT n FROM t WHERE id = 1");
+    assert_eq!(r.rows.len(), 1);
+    assert_eq!(r.rows[0][0], Value::Int(20));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn insert_duplicate_primary_key_is_rejected_and_keeps_old_row() {
+    let dir = temp_dir("duppk");
+    let db = Database::open(&dir).unwrap();
+    q(&db, "CREATE TABLE t (id INT PRIMARY KEY, n INT)");
+    q(&db, "INSERT INTO t VALUES (1, 10)");
+    assert!(execute(&db, "INSERT INTO t VALUES (1, 99)").is_err());
+    let r = q(&db, "SELECT n FROM t WHERE id = 1");
+    assert_eq!(r.rows.len(), 1);
+    assert_eq!(r.rows[0][0], Value::Int(10));
     let _ = std::fs::remove_dir_all(&dir);
 }

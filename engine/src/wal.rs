@@ -1,4 +1,3 @@
-
 use crate::crc::crc32;
 use crate::error::Result;
 use std::fs::{File, OpenOptions};
@@ -20,10 +19,20 @@ pub struct Recovered {
 }
 
 impl Wal {
-    pub fn in_memory() -> Wal { Wal { file: None, mem: Vec::new(), len: 0 } }
+    pub fn in_memory() -> Wal {
+        Wal {
+            file: None,
+            mem: Vec::new(),
+            len: 0,
+        }
+    }
 
     pub fn open(path: &Path) -> Result<(Wal, Recovered)> {
-        let mut file = OpenOptions::new().read(true).write(true).create(true).open(path)?;
+        let mut file = OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create(true)
+            .open(path)?;
         let mut buf = Vec::new();
         file.read_to_end(&mut buf)?;
 
@@ -49,7 +58,17 @@ impl Wal {
             file.sync_all()?;
         }
         file.seek(SeekFrom::Start(pos as u64))?;
-        Ok((Wal { file: Some(file), mem: Vec::new(), len: pos as u64 }, Recovered { records, discarded_bytes: discarded }))
+        Ok((
+            Wal {
+                file: Some(file),
+                mem: Vec::new(),
+                len: pos as u64,
+            },
+            Recovered {
+                records,
+                discarded_bytes: discarded,
+            },
+        ))
     }
 
     pub fn append(&mut self, payload: &[u8], sync: bool) -> Result<()> {
@@ -57,21 +76,32 @@ impl Wal {
         frame.extend_from_slice(&(payload.len() as u32).to_le_bytes());
         frame.extend_from_slice(&crc32(payload).to_le_bytes());
         frame.extend_from_slice(payload);
-        let file = match self.file.as_mut() { Some(f) => f, None => { self.mem.extend_from_slice(&frame); self.len += frame.len() as u64; return Ok(()); } };
+        let file = match self.file.as_mut() {
+            Some(f) => f,
+            None => {
+                self.mem.extend_from_slice(&frame);
+                self.len += frame.len() as u64;
+                return Ok(());
+            }
+        };
         if let Err(e) = file.write_all(&frame) {
             let _ = file.set_len(self.len);
             let _ = file.seek(SeekFrom::Start(self.len));
             return Err(e.into());
         }
         if sync {
-            if let Some(f) = self.file.as_mut() { f.sync_data()?; }
+            if let Some(f) = self.file.as_mut() {
+                f.sync_data()?;
+            }
         }
         self.len += frame.len() as u64;
         Ok(())
     }
 
     pub fn sync(&mut self) -> Result<()> {
-        if let Some(f) = self.file.as_mut() { f.sync_data()?; }
+        if let Some(f) = self.file.as_mut() {
+            f.sync_data()?;
+        }
         Ok(())
     }
 
@@ -84,7 +114,13 @@ impl Wal {
     }
 
     pub fn reset(&mut self) -> Result<()> {
-        if let Some(f) = self.file.as_mut() { f.set_len(0)?; f.seek(SeekFrom::Start(0))?; f.sync_all()?; } else { self.mem.clear(); }
+        if let Some(f) = self.file.as_mut() {
+            f.set_len(0)?;
+            f.seek(SeekFrom::Start(0))?;
+            f.sync_all()?;
+        } else {
+            self.mem.clear();
+        }
         self.len = 0;
         Ok(())
     }
@@ -129,7 +165,13 @@ mod tests {
         for cut in 0..full.len() {
             std::fs::write(&p, &full[..cut]).unwrap();
             let (mut w, r) = Wal::open(&p).unwrap();
-            let expected = if cut >= full.len() { 2 } else if cut >= first_end { 1 } else { 0 };
+            let expected = if cut >= full.len() {
+                2
+            } else if cut >= first_end {
+                1
+            } else {
+                0
+            };
             assert_eq!(r.records.len(), expected, "cut at {cut}");
             w.append(b"after", true).unwrap();
             drop(w);

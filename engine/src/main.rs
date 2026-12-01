@@ -4,7 +4,9 @@ use parth_db::Database;
 fn main() {
     let dir = std::env::var("PARTH_DB_DIR").unwrap_or_else(|_| "data".into());
     let addr = std::env::var("PARTH_DB_ADDR").unwrap_or_else(|_| "127.0.0.1:8787".into());
-    let allow_remote = std::env::var("PARTH_DB_ALLOW_REMOTE").map(|v| v == "1").unwrap_or(false);
+    let allow_remote = std::env::var("PARTH_DB_ALLOW_REMOTE")
+        .map(|v| v == "1")
+        .unwrap_or(false);
     let token = match std::env::var("PARTH_DB_TOKEN") {
         Ok(token) => token,
         Err(_) => {
@@ -19,7 +21,14 @@ fn main() {
             std::process::exit(1);
         }
     };
-    match start(db, Config { addr, token, allow_remote }) {
+    match start(
+        db,
+        Config {
+            addr,
+            token,
+            allow_remote,
+        },
+    ) {
         Ok(server) => {
             println!("parth_db listening on http://{}", server.addr);
             loop {

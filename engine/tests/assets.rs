@@ -3,15 +3,17 @@ use parth_db::Database;
 use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpStream};
 
-
 const TOKEN: &str = "test-token-0123456789abcdef";
-
 
 fn launch(name: &str) -> SocketAddr {
     let mut dir = std::env::temp_dir();
     let _ = std::fs::remove_dir_all(&dir);
     dir.push(format!("parth_assets_test_{}_{}", name, std::process::id()));
-    let config = Config { addr: "127.0.0.1:0".into(), token: TOKEN.into(), allow_remote: false };
+    let config = Config {
+        addr: "127.0.0.1:0".into(),
+        token: TOKEN.into(),
+        allow_remote: false,
+    };
     let db = Database::open(dir).unwrap();
     start(db, config).unwrap().addr
 }
@@ -26,13 +28,25 @@ fn raw(addr: SocketAddr, request: &str) -> (u16, String, String) {
     (status, head.to_string(), body.to_string())
 }
 fn get(addr: SocketAddr, path: &str, token: Option<&str>) -> (u16, String, String) {
-    let auth = match token { Some(t) => format!("Authorization: Bearer {}\r\n", t), None => String::new() };
-    raw(addr, &format!("GET {} HTTP/1.1\r\nHost: localhost\r\n{}\r\n", path, auth))
+    let auth = match token {
+        Some(t) => format!("Authorization: Bearer {}\r\n", t),
+        None => String::new(),
+    };
+    raw(
+        addr,
+        &format!("GET {} HTTP/1.1\r\nHost: localhost\r\n{}\r\n", path, auth),
+    )
 }
 const ASSETS: [(&str, &str); 10] = [
-    ("/", "text/html"), ("/index.html", "text/html"), ("/style.css", "text/css"),
-    ("/app.js", "text/javascript"), ("/csv.js", "text/javascript"), ("/guarded.js", "text/javascript"),
-    ("/history.js", "text/javascript"), ("/latest.js", "text/javascript"), ("/paging.js", "text/javascript"),
+    ("/", "text/html"),
+    ("/index.html", "text/html"),
+    ("/style.css", "text/css"),
+    ("/app.js", "text/javascript"),
+    ("/csv.js", "text/javascript"),
+    ("/guarded.js", "text/javascript"),
+    ("/history.js", "text/javascript"),
+    ("/latest.js", "text/javascript"),
+    ("/paging.js", "text/javascript"),
     ("/resultpager.js", "text/javascript"),
 ];
 #[test]
@@ -48,7 +62,14 @@ fn assets_are_served_without_a_token() {
 #[test]
 fn unknown_paths_never_serve_files() {
     let addr = launch("unknown");
-    let paths = ["/Cargo.toml", "/../Cargo.toml", "/%2e%2e/Cargo.toml", "/engine/Cargo.toml", "/web/index.html", "/data"];
+    let paths = [
+        "/Cargo.toml",
+        "/../Cargo.toml",
+        "/%2e%2e/Cargo.toml",
+        "/engine/Cargo.toml",
+        "/web/index.html",
+        "/data",
+    ];
     for path in paths.iter() {
         for token in [None, Some(TOKEN)] {
             let (status, _, body) = get(addr, path, token);
@@ -67,7 +88,10 @@ fn api_still_needs_the_token() {
 #[test]
 fn post_to_root_is_not_served_as_an_asset() {
     let addr = launch("post");
-    let (status, _, body) = raw(addr, "POST / HTTP/1.1\r\nHost: localhost\r\nContent-Length: 0\r\n\r\n");
+    let (status, _, body) = raw(
+        addr,
+        "POST / HTTP/1.1\r\nHost: localhost\r\nContent-Length: 0\r\n\r\n",
+    );
     assert_ne!(status, 200);
     assert!(!body.contains("<html"));
 }

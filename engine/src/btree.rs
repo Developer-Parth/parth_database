@@ -22,8 +22,16 @@ enum Node {
 impl Node {
     fn size(&self) -> usize {
         match self {
-            Node::Leaf(entries) => HEADER + entries.iter().map(|(k, v)| 4 + k.len() + v.len()).sum::<usize>(),
-            Node::Internal(keys, _) => HEADER + 8 + keys.iter().map(|k| 10 + k.len()).sum::<usize>(),
+            Node::Leaf(entries) => {
+                HEADER
+                    + entries
+                        .iter()
+                        .map(|(k, v)| 4 + k.len() + v.len())
+                        .sum::<usize>()
+            }
+            Node::Internal(keys, _) => {
+                HEADER + 8 + keys.iter().map(|k| 10 + k.len()).sum::<usize>()
+            }
         }
     }
 
@@ -87,8 +95,10 @@ impl Node {
                 let mut entries = Vec::with_capacity(count);
                 for _ in 0..count {
                     let h = take(&mut pos, 4)?;
-                    let kl = u16::from_le_bytes(page[h.start..h.start + 2].try_into().unwrap()) as usize;
-                    let vl = u16::from_le_bytes(page[h.start + 2..h.end].try_into().unwrap()) as usize;
+                    let kl =
+                        u16::from_le_bytes(page[h.start..h.start + 2].try_into().unwrap()) as usize;
+                    let vl =
+                        u16::from_le_bytes(page[h.start + 2..h.end].try_into().unwrap()) as usize;
                     let k = take(&mut pos, kl)?;
                     let v = take(&mut pos, vl)?;
                     entries.push((page[k].to_vec(), page[v].to_vec()));
@@ -142,7 +152,12 @@ impl Meta {
             return None;
         }
         let n = |a: usize| u64::from_le_bytes(page[a..a + 8].try_into().unwrap());
-        Some(Meta { txid: n(12), root: n(20), page_count: n(28), entries: n(36) })
+        Some(Meta {
+            txid: n(12),
+            root: n(20),
+            page_count: n(28),
+            entries: n(36),
+        })
     }
 }
 
@@ -168,11 +183,15 @@ pub struct BTree {
 
 fn validate(key: &[u8], value: Option<&[u8]>) -> Result<()> {
     if key.is_empty() || key.len() > MAX_KEY_LEN {
-        return Err(Error::InvalidInput(format!("key length must be 1..={MAX_KEY_LEN} bytes")));
+        return Err(Error::InvalidInput(format!(
+            "key length must be 1..={MAX_KEY_LEN} bytes"
+        )));
     }
     if let Some(v) = value {
         if key.len() + v.len() > MAX_ENTRY_LEN {
-            return Err(Error::InvalidInput(format!("key plus value must be at most {MAX_ENTRY_LEN} bytes")));
+            return Err(Error::InvalidInput(format!(
+                "key plus value must be at most {MAX_ENTRY_LEN} bytes"
+            )));
         }
     }
     Ok(())
@@ -190,32 +209,78 @@ fn split_point(sizes: &[usize]) -> usize {
     sizes.len() / 2
 }
 
-enum Backing { Disk(File), Mem(Vec<u8>) }
+enum Backing {
+    Disk(File),
+    Mem(Vec<u8>),
+}
 
 impl Backing {
-    fn len(&self) -> Result<u64> { Ok(match self { Self::Disk(f) => f.metadata()?.len(), Self::Mem(v) => v.len() as u64 }) }
+    fn len(&self) -> Result<u64> {
+        Ok(match self {
+            Self::Disk(f) => f.metadata()?.len(),
+            Self::Mem(v) => v.len() as u64,
+        })
+    }
     fn read_at(&mut self, at: u64, buf: &mut [u8]) -> Result<()> {
         match self {
-            Self::Disk(f) => { f.seek(SeekFrom::Start(at))?; f.read_exact(buf)?; }
-            Self::Mem(v) => { let end = at as usize + buf.len(); let src = v.get(at as usize..end).ok_or_else(|| std::io::Error::from(std::io::ErrorKind::UnexpectedEof))?; buf.copy_from_slice(src); }
+            Self::Disk(f) => {
+                f.seek(SeekFrom::Start(at))?;
+                f.read_exact(buf)?;
+            }
+            Self::Mem(v) => {
+                let end = at as usize + buf.len();
+                let src = v
+                    .get(at as usize..end)
+                    .ok_or_else(|| std::io::Error::from(std::io::ErrorKind::UnexpectedEof))?;
+                buf.copy_from_slice(src);
+            }
         }
         Ok(())
     }
     fn write_at(&mut self, at: u64, data: &[u8]) -> Result<()> {
         match self {
-            Self::Disk(f) => { f.seek(SeekFrom::Start(at))?; f.write_all(data)?; }
-            Self::Mem(v) => { let end = at as usize + data.len(); if v.len() < end { v.resize(end, 0); } v[at as usize..end].copy_from_slice(data); }
+            Self::Disk(f) => {
+                f.seek(SeekFrom::Start(at))?;
+                f.write_all(data)?;
+            }
+            Self::Mem(v) => {
+                let end = at as usize + data.len();
+                if v.len() < end {
+                    v.resize(end, 0);
+                }
+                v[at as usize..end].copy_from_slice(data);
+            }
         }
         Ok(())
     }
-    fn sync_data(&mut self) -> Result<()> { if let Self::Disk(f) = self { f.sync_data()?; } Ok(()) }
-    fn sync_all(&mut self) -> Result<()> { if let Self::Disk(f) = self { f.sync_all()?; } Ok(()) }
+    fn sync_data(&mut self) -> Result<()> {
+        if let Self::Disk(f) = self {
+            f.sync_data()?;
+        }
+        Ok(())
+    }
+    fn sync_all(&mut self) -> Result<()> {
+        if let Self::Disk(f) = self {
+            f.sync_all()?;
+        }
+        Ok(())
+    }
 }
 
 impl BTree {
-    pub fn open(path: impl AsRef<Path>) -> Result<BTree> { Self::open_backing(Backing::Disk(OpenOptions::new().read(true).write(true).create(true).open(path)?)) }
-    pub fn in_memory() -> Result<BTree> { Self::open_backing(Backing::Mem(Vec::new())) }
-        fn open_backing(mut file: Backing) -> Result<BTree> {
+    pub fn open(path: impl AsRef<Path>) -> Result<BTree> {
+        Self::open_backing(Backing::Disk(
+            OpenOptions::new()
+                .read(true)
+                .write(true)
+                .create(true)
+                .open(path)?,
+        ))
+    }
+    pub fn in_memory() -> Result<BTree> {
+        Self::open_backing(Backing::Mem(Vec::new()))
+    }
+    fn open_backing(mut file: Backing) -> Result<BTree> {
         let len = file.len()?;
         let mut metas = Vec::new();
         for slot in 0..2u64 {
@@ -227,18 +292,39 @@ impl BTree {
                 }
             }
         }
-        let fallback_root = if metas.len() == 2 { metas.iter().min_by_key(|m| m.txid).map(|m| m.root) } else { None };
+        let fallback_root = if metas.len() == 2 {
+            metas.iter().min_by_key(|m| m.txid).map(|m| m.root)
+        } else {
+            None
+        };
         let meta = match metas.into_iter().max_by_key(|m| m.txid) {
             Some(m) => m,
             None if len == 0 => {
-                let m = Meta { txid: 0, root: 0, page_count: 2, entries: 0 };
-                let mut b = m.encode(); b.extend(m.encode()); file.write_at(0, &b)?;
+                let m = Meta {
+                    txid: 0,
+                    root: 0,
+                    page_count: 2,
+                    entries: 0,
+                };
+                let mut b = m.encode();
+                b.extend(m.encode());
+                file.write_at(0, &b)?;
                 file.sync_all()?;
                 m
             }
             None => return Err(Error::Corrupt("no valid meta page".into())),
         };
-        let mut tree = BTree { file, meta, root: meta.root, next_page: meta.page_count, entries: meta.entries, dirty: HashMap::new(), available: Vec::new(), pending: Vec::new(), freed: Vec::new() };
+        let mut tree = BTree {
+            file,
+            meta,
+            root: meta.root,
+            next_page: meta.page_count,
+            entries: meta.entries,
+            dirty: HashMap::new(),
+            available: Vec::new(),
+            pending: Vec::new(),
+            freed: Vec::new(),
+        };
         tree.rebuild_free(fallback_root);
         Ok(tree)
     }
@@ -252,7 +338,9 @@ impl BTree {
                 return;
             }
         }
-        self.available = (2..self.meta.page_count).filter(|p| !reachable.contains(p)).collect();
+        self.available = (2..self.meta.page_count)
+            .filter(|p| !reachable.contains(p))
+            .collect();
     }
 
     fn collect_pages(&mut self, pid: u64, seen: &mut std::collections::HashSet<u64>) -> Result<()> {
@@ -349,7 +437,12 @@ impl BTree {
         }
     }
 
-    pub fn range(&mut self, start: Option<&[u8]>, end: Option<&[u8]>, limit: usize) -> Result<Vec<(Vec<u8>, Vec<u8>)>> {
+    pub fn range(
+        &mut self,
+        start: Option<&[u8]>,
+        end: Option<&[u8]>,
+        limit: usize,
+    ) -> Result<Vec<(Vec<u8>, Vec<u8>)>> {
         let mut out = Vec::new();
         if self.root != 0 && limit > 0 {
             let root = self.root;
@@ -358,7 +451,14 @@ impl BTree {
         Ok(out)
     }
 
-    fn collect(&mut self, pid: u64, start: Option<&[u8]>, end: Option<&[u8]>, limit: usize, out: &mut Vec<(Vec<u8>, Vec<u8>)>) -> Result<bool> {
+    fn collect(
+        &mut self,
+        pid: u64,
+        start: Option<&[u8]>,
+        end: Option<&[u8]>,
+        limit: usize,
+        out: &mut Vec<(Vec<u8>, Vec<u8>)>,
+    ) -> Result<bool> {
         match self.read_node(pid)? {
             Node::Leaf(entries) => {
                 for (k, v) in entries {
@@ -449,7 +549,12 @@ impl BTree {
         Ok(())
     }
 
-    fn insert_rec(&mut self, pid: u64, key: &[u8], value: &[u8]) -> Result<(u64, Option<(Vec<u8>, u64)>, bool)> {
+    fn insert_rec(
+        &mut self,
+        pid: u64,
+        key: &[u8],
+        value: &[u8],
+    ) -> Result<(u64, Option<(Vec<u8>, u64)>, bool)> {
         match self.read_node(pid)? {
             Node::Leaf(mut entries) => {
                 let added = match entries.binary_search_by(|(k, _)| k.as_slice().cmp(key)) {
@@ -466,7 +571,9 @@ impl BTree {
                 if node.size() <= PAGE_SIZE {
                     return Ok((self.store_node(pid, node), None, added));
                 }
-                let Node::Leaf(mut left) = node else { unreachable!() };
+                let Node::Leaf(mut left) = node else {
+                    unreachable!()
+                };
                 let sizes: Vec<usize> = left.iter().map(|(k, v)| 4 + k.len() + v.len()).collect();
                 let at = split_point(&sizes);
                 let right = left.split_off(at);
@@ -488,7 +595,9 @@ impl BTree {
                 if node.size() <= PAGE_SIZE {
                     return Ok((self.store_node(pid, node), None, added));
                 }
-                let Node::Internal(mut lkeys, mut lchildren) = node else { unreachable!() };
+                let Node::Internal(mut lkeys, mut lchildren) = node else {
+                    unreachable!()
+                };
                 let sizes: Vec<usize> = lkeys.iter().map(|k| 10 + k.len()).collect();
                 let mid = split_point(&sizes).min(lkeys.len() - 2);
                 let mut rkeys = lkeys.split_off(mid);
@@ -517,17 +626,19 @@ impl BTree {
 
     fn remove_rec(&mut self, pid: u64, key: &[u8]) -> Result<(Option<u64>, bool)> {
         match self.read_node(pid)? {
-            Node::Leaf(mut entries) => match entries.binary_search_by(|(k, _)| k.as_slice().cmp(key)) {
-                Err(_) => Ok((Some(pid), false)),
-                Ok(i) => {
-                    entries.remove(i);
-                    if entries.is_empty() {
-                        self.discard(pid);
-                        return Ok((None, true));
+            Node::Leaf(mut entries) => {
+                match entries.binary_search_by(|(k, _)| k.as_slice().cmp(key)) {
+                    Err(_) => Ok((Some(pid), false)),
+                    Ok(i) => {
+                        entries.remove(i);
+                        if entries.is_empty() {
+                            self.discard(pid);
+                            return Ok((None, true));
+                        }
+                        Ok((Some(self.store_node(pid, Node::Leaf(entries))), true))
                     }
-                    Ok((Some(self.store_node(pid, Node::Leaf(entries))), true))
                 }
-            },
+            }
             Node::Internal(mut keys, mut children) => {
                 let idx = keys.partition_point(|k| k.as_slice() <= key);
                 let (child, removed) = self.remove_rec(children[idx], key)?;
@@ -556,23 +667,41 @@ impl BTree {
                     self.discard(pid);
                     return Ok((Some(children[0]), true));
                 }
-                Ok((Some(self.store_node(pid, Node::Internal(keys, children))), true))
+                Ok((
+                    Some(self.store_node(pid, Node::Internal(keys, children))),
+                    true,
+                ))
             }
         }
     }
 
-    fn try_merge(&mut self, keys: &mut Vec<Vec<u8>>, children: &mut Vec<u64>, idx: usize) -> Result<()> {
+    fn try_merge(
+        &mut self,
+        keys: &mut Vec<Vec<u8>>,
+        children: &mut Vec<u64>,
+        idx: usize,
+    ) -> Result<()> {
         if children.len() < 2 {
             return Ok(());
         }
-        let Node::Leaf(child) = self.read_node(children[idx])? else { return Ok(()) };
+        let Node::Leaf(child) = self.read_node(children[idx])? else {
+            return Ok(());
+        };
         let child_size = Node::Leaf(child.clone()).size();
         if child_size > PAGE_SIZE / 4 {
             return Ok(());
         }
-        let lo = if idx + 1 < children.len() { idx } else { idx - 1 };
-        let Node::Leaf(a) = self.read_node(children[lo])? else { return Ok(()) };
-        let Node::Leaf(b) = self.read_node(children[lo + 1])? else { return Ok(()) };
+        let lo = if idx + 1 < children.len() {
+            idx
+        } else {
+            idx - 1
+        };
+        let Node::Leaf(a) = self.read_node(children[lo])? else {
+            return Ok(());
+        };
+        let Node::Leaf(b) = self.read_node(children[lo + 1])? else {
+            return Ok(());
+        };
         let mut merged = a;
         merged.extend(b);
         let node = Node::Leaf(merged);
@@ -591,7 +720,8 @@ impl BTree {
     }
 
     fn commit(&mut self) -> Result<()> {
-        if self.dirty.is_empty() && self.root == self.meta.root && self.entries == self.meta.entries {
+        if self.dirty.is_empty() && self.root == self.meta.root && self.entries == self.meta.entries
+        {
             return Ok(());
         }
         let mut ids: Vec<u64> = self.dirty.keys().copied().collect();
@@ -601,8 +731,14 @@ impl BTree {
             self.file.write_at(id * PAGE_SIZE as u64, &page)?;
         }
         self.file.sync_data()?;
-        let next = Meta { txid: self.meta.txid + 1, root: self.root, page_count: self.next_page, entries: self.entries };
-        self.file.write_at((next.txid % 2) * PAGE_SIZE as u64, &next.encode())?;
+        let next = Meta {
+            txid: self.meta.txid + 1,
+            root: self.root,
+            page_count: self.next_page,
+            entries: self.entries,
+        };
+        self.file
+            .write_at((next.txid % 2) * PAGE_SIZE as u64, &next.encode())?;
         self.file.sync_data()?;
         self.meta = next;
         let previous = std::mem::take(&mut self.pending);
@@ -613,18 +749,31 @@ impl BTree {
     }
 
     pub fn check(&mut self) -> Result<TreeReport> {
-        let mut report = TreeReport { entries: 0, pages_reachable: 0, pages_in_file: self.meta.page_count, height: 0 };
+        let mut report = TreeReport {
+            entries: 0,
+            pages_reachable: 0,
+            pages_in_file: self.meta.page_count,
+            height: 0,
+        };
         if self.root != 0 {
             let root = self.root;
             report.height = self.check_node(root, None, None, &mut report)?;
         }
         if report.entries != self.meta.entries {
-            return Err(Error::Corrupt("entry count does not match tree contents".into()));
+            return Err(Error::Corrupt(
+                "entry count does not match tree contents".into(),
+            ));
         }
         Ok(report)
     }
 
-    fn check_node(&mut self, pid: u64, lo: Option<&[u8]>, hi: Option<&[u8]>, report: &mut TreeReport) -> Result<u32> {
+    fn check_node(
+        &mut self,
+        pid: u64,
+        lo: Option<&[u8]>,
+        hi: Option<&[u8]>,
+        report: &mut TreeReport,
+    ) -> Result<u32> {
         report.pages_reachable += 1;
         match self.read_node(pid)? {
             Node::Leaf(entries) => {
@@ -636,7 +785,9 @@ impl BTree {
                         return Err(Error::Corrupt("leaf keys out of order".into()));
                     }
                 }
-                if lo.map_or(false, |l| entries[0].0.as_slice() < l) || hi.map_or(false, |h| entries[entries.len() - 1].0.as_slice() >= h) {
+                if lo.map_or(false, |l| entries[0].0.as_slice() < l)
+                    || hi.map_or(false, |h| entries[entries.len() - 1].0.as_slice() >= h)
+                {
                     return Err(Error::Corrupt("leaf key outside parent bounds".into()));
                 }
                 report.entries += entries.len() as u64;
@@ -648,8 +799,16 @@ impl BTree {
                 }
                 let mut depth = None;
                 for (i, c) in children.iter().enumerate() {
-                    let clo = if i == 0 { lo } else { Some(keys[i - 1].as_slice()) };
-                    let chi = if i == keys.len() { hi } else { Some(keys[i].as_slice()) };
+                    let clo = if i == 0 {
+                        lo
+                    } else {
+                        Some(keys[i - 1].as_slice())
+                    };
+                    let chi = if i == keys.len() {
+                        hi
+                    } else {
+                        Some(keys[i].as_slice())
+                    };
                     let d = self.check_node(*c, clo, chi, report)?;
                     if depth.map_or(false, |x| x != d) {
                         return Err(Error::Corrupt("leaves at different depths".into()));

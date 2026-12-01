@@ -1,4 +1,3 @@
-
 use crate::crc::crc32;
 use crate::error::{Error, Result};
 use crate::wal::Wal;
@@ -27,7 +26,10 @@ pub struct Options {
 
 impl Default for Options {
     fn default() -> Self {
-        Options { sync: SyncMode::Always, checkpoint_bytes: 16 * 1024 * 1024 }
+        Options {
+            sync: SyncMode::Always,
+            checkpoint_bytes: 16 * 1024 * 1024,
+        }
     }
 }
 
@@ -147,7 +149,10 @@ impl<'a> Reader<'a> {
 }
 
 fn decode_batch(payload: &[u8]) -> Result<(u64, Vec<Op>)> {
-    let mut r = Reader { buf: payload, pos: 0 };
+    let mut r = Reader {
+        buf: payload,
+        pos: 0,
+    };
     let seq = r.u64()?;
     let count = r.u32()? as usize;
     let mut ops = Vec::with_capacity(count.min(1 << 16));
@@ -224,7 +229,11 @@ impl Store {
         let dir = dir.as_ref().to_path_buf();
         fs::create_dir_all(&dir)?;
 
-        let lock = OpenOptions::new().read(true).write(true).create(true).open(dir.join("LOCK"))?;
+        let lock = OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create(true)
+            .open(dir.join("LOCK"))?;
         match lock.try_lock() {
             Ok(()) => {}
             Err(std::fs::TryLockError::WouldBlock) => return Err(Error::Locked),
@@ -249,7 +258,11 @@ impl Store {
                 continue;
             }
             if rseq != seq + 1 {
-                return Err(Error::Corrupt(format!("sequence gap: expected {}, found {}", seq + 1, rseq)));
+                return Err(Error::Corrupt(format!(
+                    "sequence gap: expected {}, found {}",
+                    seq + 1,
+                    rseq
+                )));
             }
             apply(&mut map, ops);
             seq = rseq;
@@ -300,15 +313,21 @@ impl Store {
             match op {
                 Op::Put(k, v) => {
                     if k.is_empty() || k.len() > MAX_KEY {
-                        return Err(Error::InvalidInput(format!("key length must be 1..={MAX_KEY} bytes")));
+                        return Err(Error::InvalidInput(format!(
+                            "key length must be 1..={MAX_KEY} bytes"
+                        )));
                     }
                     if v.len() > MAX_VALUE {
-                        return Err(Error::InvalidInput(format!("value larger than {MAX_VALUE} bytes")));
+                        return Err(Error::InvalidInput(format!(
+                            "value larger than {MAX_VALUE} bytes"
+                        )));
                     }
                 }
                 Op::Delete(k) => {
                     if k.is_empty() || k.len() > MAX_KEY {
-                        return Err(Error::InvalidInput(format!("key length must be 1..={MAX_KEY} bytes")));
+                        return Err(Error::InvalidInput(format!(
+                            "key length must be 1..={MAX_KEY} bytes"
+                        )));
                     }
                 }
             }
@@ -318,7 +337,8 @@ impl Store {
             let mut st = self.inner.state.write().unwrap();
             let next = st.seq + 1;
             let payload = encode_batch(next, batch.ops());
-            st.wal.append(&payload, self.inner.opts.sync == SyncMode::Always)?;
+            st.wal
+                .append(&payload, self.inner.opts.sync == SyncMode::Always)?;
             st.seq = next;
             apply(&mut st.map, batch.ops);
             let limit = self.inner.opts.checkpoint_bytes;
@@ -330,7 +350,12 @@ impl Store {
         Ok(())
     }
 
-    pub fn range(&self, start: Option<&[u8]>, end: Option<&[u8]>, limit: usize) -> Vec<(Vec<u8>, Vec<u8>)> {
+    pub fn range(
+        &self,
+        start: Option<&[u8]>,
+        end: Option<&[u8]>,
+        limit: usize,
+    ) -> Vec<(Vec<u8>, Vec<u8>)> {
         let st = self.inner.state.read().unwrap();
         let lo = match start {
             Some(s) => Bound::Included(s.to_vec()),
@@ -345,7 +370,11 @@ impl Store {
                 return Vec::new();
             }
         }
-        st.map.range((lo, hi)).take(limit).map(|(k, v)| (k.clone(), v.clone())).collect()
+        st.map
+            .range((lo, hi))
+            .take(limit)
+            .map(|(k, v)| (k.clone(), v.clone()))
+            .collect()
     }
 
     pub fn scan_prefix(&self, prefix: &[u8], limit: usize) -> Vec<(Vec<u8>, Vec<u8>)> {

@@ -1,5 +1,5 @@
-use crate::error::{Error, Result};
 use crate::disk::DiskStore;
+use crate::error::{Error, Result};
 use crate::store::Batch;
 use crate::txn::Kv;
 use crate::value::{decode_row, encode_key, encode_row, DecodeError, Value};
@@ -93,7 +93,11 @@ impl Schema {
         if primary_key >= columns.len() {
             return Err(Error::Corrupt("primary key out of range".into()));
         }
-        Ok(Schema { name, columns, primary_key })
+        Ok(Schema {
+            name,
+            columns,
+            primary_key,
+        })
     }
 }
 
@@ -139,11 +143,15 @@ pub struct Database {
 
 impl Database {
     pub fn open(dir: impl AsRef<Path>) -> Result<Database> {
-        Ok(Database { store: Kv::new(DiskStore::open(dir)?) })
+        Ok(Database {
+            store: Kv::new(DiskStore::open(dir)?),
+        })
     }
 
     pub fn in_memory() -> Result<Database> {
-        Ok(Database { store: Kv::new(DiskStore::in_memory()?) })
+        Ok(Database {
+            store: Kv::new(DiskStore::in_memory()?),
+        })
     }
 
     pub fn store(&self) -> &DiskStore {
@@ -185,7 +193,10 @@ impl Database {
             _ => return Err(invalid("primary key must be integer or text")),
         }
         if self.store.contains(&catalog_key(&schema.name))? {
-            return Err(Error::InvalidInput(format!("table exists: {}", schema.name)));
+            return Err(Error::InvalidInput(format!(
+                "table exists: {}",
+                schema.name
+            )));
         }
         self.store.put(catalog_key(&schema.name), schema.encode())
     }
@@ -213,7 +224,12 @@ impl Database {
                 (Value::Real(r), ColumnType::Real) => Value::Real(*r),
                 (Value::Text(s), ColumnType::Text) => Value::Text(s.clone()),
                 (Value::Bool(b), ColumnType::Bool) => Value::Bool(*b),
-                _ => return Err(Error::InvalidInput(format!("bad value for column {}", column.name))),
+                _ => {
+                    return Err(Error::InvalidInput(format!(
+                        "bad value for column {}",
+                        column.name
+                    )))
+                }
             };
             out.push(fixed);
         }
@@ -276,12 +292,19 @@ impl Database {
             .map(|(_, v)| decode_row(&v).map_err(corrupt))
             .collect()
     }
-pub fn scan_each<F: FnMut(Vec<Value>, usize) -> Result<bool>>(&self, table: &str, chunk: usize, mut visit: F) -> Result<()> {
-self.schema(table)?;
-self.store.scan_prefix_each(&table_prefix(table), chunk, |_, value| {
-let row = decode_row(value).map_err(corrupt)?;
-visit(row, value.len())
-})}
+    pub fn scan_each<F: FnMut(Vec<Value>, usize) -> Result<bool>>(
+        &self,
+        table: &str,
+        chunk: usize,
+        mut visit: F,
+    ) -> Result<()> {
+        self.schema(table)?;
+        self.store
+            .scan_prefix_each(&table_prefix(table), chunk, |_, value| {
+                let row = decode_row(value).map_err(corrupt)?;
+                visit(row, value.len())
+            })
+    }
 }
 
 #[cfg(test)]
@@ -298,9 +321,18 @@ mod tests {
         Schema {
             name: "people".into(),
             columns: vec![
-                Column { name: "id".into(), ty: ColumnType::Int },
-                Column { name: "name".into(), ty: ColumnType::Text },
-                Column { name: "score".into(), ty: ColumnType::Real },
+                Column {
+                    name: "id".into(),
+                    ty: ColumnType::Int,
+                },
+                Column {
+                    name: "name".into(),
+                    ty: ColumnType::Text,
+                },
+                Column {
+                    name: "score".into(),
+                    ty: ColumnType::Real,
+                },
             ],
             primary_key: 0,
         }
@@ -318,9 +350,17 @@ mod tests {
         for id in [30, -4, 7] {
             db.insert("people", &person(id, "x")).unwrap();
         }
-        let ids: Vec<Value> = db.scan("people").unwrap().into_iter().map(|r| r[0].clone()).collect();
+        let ids: Vec<Value> = db
+            .scan("people")
+            .unwrap()
+            .into_iter()
+            .map(|r| r[0].clone())
+            .collect();
         assert_eq!(ids, vec![Value::Int(-4), Value::Int(7), Value::Int(30)]);
-        assert_eq!(db.get("people", &Value::Int(7)).unwrap(), Some(person(7, "x")));
+        assert_eq!(
+            db.get("people", &Value::Int(7)).unwrap(),
+            Some(person(7, "x"))
+        );
         assert_eq!(db.get("people", &Value::Int(8)).unwrap(), None);
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -333,8 +373,12 @@ mod tests {
         db.insert("people", &person(1, "a")).unwrap();
         assert!(db.insert("people", &person(1, "b")).is_err());
         assert!(db.insert("people", &[Value::Int(2)]).is_err());
-        assert!(db.insert("people", &[Value::Null, Value::Null, Value::Null]).is_err());
-        assert!(db.insert("people", &[Value::Int(2), Value::Int(5), Value::Null]).is_err());
+        assert!(db
+            .insert("people", &[Value::Null, Value::Null, Value::Null])
+            .is_err());
+        assert!(db
+            .insert("people", &[Value::Int(2), Value::Int(5), Value::Null])
+            .is_err());
         assert!(db.insert("nothing", &person(1, "a")).is_err());
         assert_eq!(db.scan("people").unwrap().len(), 1);
         let _ = std::fs::remove_dir_all(&dir);
@@ -347,11 +391,19 @@ mod tests {
         db.create_table(people()).unwrap();
         db.insert("people", &person(1, "a")).unwrap();
         db.insert("people", &person(2, "b")).unwrap();
-        assert!(db.update("people", &Value::Int(1), &person(1, "z")).unwrap());
-        assert!(db.update("people", &Value::Int(1), &person(2, "z")).is_err());
-        assert!(db.update("people", &Value::Int(1), &person(9, "moved")).unwrap());
+        assert!(db
+            .update("people", &Value::Int(1), &person(1, "z"))
+            .unwrap());
+        assert!(db
+            .update("people", &Value::Int(1), &person(2, "z"))
+            .is_err());
+        assert!(db
+            .update("people", &Value::Int(1), &person(9, "moved"))
+            .unwrap());
         assert_eq!(db.get("people", &Value::Int(1)).unwrap(), None);
-        assert!(!db.update("people", &Value::Int(77), &person(78, "n")).unwrap());
+        assert!(!db
+            .update("people", &Value::Int(77), &person(78, "n"))
+            .unwrap());
         assert!(db.delete("people", &Value::Int(2)).unwrap());
         assert!(!db.delete("people", &Value::Int(2)).unwrap());
         assert_eq!(db.scan("people").unwrap(), vec![person(9, "moved")]);
@@ -401,7 +453,10 @@ mod tests {
         }
         let db = Database::open(&dir).unwrap();
         assert_eq!(db.schema("people").unwrap(), people());
-        assert_eq!(db.get("people", &Value::Int(5)).unwrap(), Some(person(5, "kept")));
+        assert_eq!(
+            db.get("people", &Value::Int(5)).unwrap(),
+            Some(person(5, "kept"))
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

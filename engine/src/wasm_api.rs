@@ -34,7 +34,10 @@ fn run_text(sql: &str) -> Json {
             Ok(Outcome::Transaction { committed, results }) => {
                 let mut map = BTreeMap::new();
                 map.insert("committed".to_string(), Json::Bool(committed));
-                map.insert("results".to_string(), Json::Array(results.iter().map(result_json).collect()));
+                map.insert(
+                    "results".to_string(),
+                    Json::Array(results.iter().map(result_json).collect()),
+                );
                 Json::Object(map)
             }
             Err(e) => error_json(e.to_string()),

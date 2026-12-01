@@ -12,7 +12,10 @@ fn tmpdir(name: &str) -> PathBuf {
 }
 
 fn legacy_opts() -> Options {
-    Options { sync: SyncMode::Always, checkpoint_bytes: 0 }
+    Options {
+        sync: SyncMode::Always,
+        checkpoint_bytes: 0,
+    }
 }
 
 #[test]
@@ -23,7 +26,13 @@ fn batches_are_atomic_and_scans_are_ordered() {
     s.put("p/1", "a").unwrap();
     s.put("q/1", "z").unwrap();
     let rows = s.scan_prefix(b"p/", usize::MAX).unwrap();
-    assert_eq!(rows, vec![(b"p/1".to_vec(), b"a".to_vec()), (b"p/2".to_vec(), b"b".to_vec())]);
+    assert_eq!(
+        rows,
+        vec![
+            (b"p/1".to_vec(), b"a".to_vec()),
+            (b"p/2".to_vec(), b"b".to_vec())
+        ]
+    );
     let mut batch = Batch::new();
     batch.put("p/3", "c");
     batch.delete("p/1");
@@ -113,18 +122,37 @@ fn database_rows_persist_and_large_rows_are_stored() {
     let d = tmpdir("db");
     let schema = Schema {
         name: "notes".into(),
-        columns: vec![Column { name: "id".into(), ty: ColumnType::Int }, Column { name: "body".into(), ty: ColumnType::Text }],
+        columns: vec![
+            Column {
+                name: "id".into(),
+                ty: ColumnType::Int,
+            },
+            Column {
+                name: "body".into(),
+                ty: ColumnType::Text,
+            },
+        ],
         primary_key: 0,
     };
     {
         let db = Database::open(&d).unwrap();
         db.create_table(schema).unwrap();
         for i in 0..800i64 {
-            db.insert("notes", &[Value::Int(i), Value::Text(format!("note number {i}"))]).unwrap();
+            db.insert(
+                "notes",
+                &[Value::Int(i), Value::Text(format!("note number {i}"))],
+            )
+            .unwrap();
         }
         let big = Value::Text("x".repeat(3000));
         db.insert("notes", &[Value::Int(5000), big]).unwrap();
-        assert!(matches!(db.insert("notes", &[Value::Int(6000), Value::Text("x".repeat(2000000))]), Err(Error::InvalidInput(_))));
+        assert!(matches!(
+            db.insert(
+                "notes",
+                &[Value::Int(6000), Value::Text("x".repeat(2000000))]
+            ),
+            Err(Error::InvalidInput(_))
+        ));
     }
     let db = Database::open(&d).unwrap();
     assert_eq!(db.scan("notes").unwrap().len(), 801);
@@ -137,17 +165,33 @@ fn updates_and_deletes_survive_repeated_reopen() {
     let d = tmpdir("churn");
     let schema = Schema {
         name: "notes".into(),
-        columns: vec![Column { name: "id".into(), ty: ColumnType::Int }, Column { name: "body".into(), ty: ColumnType::Text }],
+        columns: vec![
+            Column {
+                name: "id".into(),
+                ty: ColumnType::Int,
+            },
+            Column {
+                name: "body".into(),
+                ty: ColumnType::Text,
+            },
+        ],
         primary_key: 0,
     };
     {
         let db = Database::open(&d).unwrap();
         db.create_table(schema).unwrap();
         for i in 0..300i64 {
-            db.insert("notes", &[Value::Int(i), Value::Text(format!("v1 {i}"))]).unwrap();
+            db.insert("notes", &[Value::Int(i), Value::Text(format!("v1 {i}"))])
+                .unwrap();
         }
         for i in (0..300i64).filter(|i| i % 2 == 0) {
-            assert!(db.update("notes", &Value::Int(i), &[Value::Int(i), Value::Text(format!("v2 {i}"))]).unwrap());
+            assert!(db
+                .update(
+                    "notes",
+                    &Value::Int(i),
+                    &[Value::Int(i), Value::Text(format!("v2 {i}"))]
+                )
+                .unwrap());
         }
         for i in (0..300i64).filter(|i| i % 3 == 0) {
             assert!(db.delete("notes", &Value::Int(i)).unwrap());
@@ -162,7 +206,11 @@ fn updates_and_deletes_survive_repeated_reopen() {
             if i % 3 == 0 {
                 assert!(row.is_none());
             } else {
-                let want = if i % 2 == 0 { format!("v2 {i}") } else { format!("v1 {i}") };
+                let want = if i % 2 == 0 {
+                    format!("v2 {i}")
+                } else {
+                    format!("v1 {i}")
+                };
                 assert_eq!(row.unwrap()[1], Value::Text(want));
             }
         }

@@ -7,7 +7,11 @@ use std::path::PathBuf;
 
 fn tmpfile(name: &str) -> PathBuf {
     let mut p = std::env::temp_dir();
-    p.push(format!("parth_btree_test_{}_{}.db", name, std::process::id()));
+    p.push(format!(
+        "parth_btree_test_{}_{}.db",
+        name,
+        std::process::id()
+    ));
     let _ = fs::remove_file(&p);
     p
 }
@@ -21,7 +25,11 @@ fn val(i: u64) -> Vec<u8> {
 }
 
 fn flip_byte(path: &PathBuf, offset: u64) {
-    let mut f = OpenOptions::new().read(true).write(true).open(path).unwrap();
+    let mut f = OpenOptions::new()
+        .read(true)
+        .write(true)
+        .open(path)
+        .unwrap();
     f.seek(SeekFrom::Start(offset)).unwrap();
     let mut b = [0u8; 1];
     std::io::Read::read_exact(&mut f, &mut b).unwrap();
@@ -48,7 +56,10 @@ fn insert_get_overwrite() {
 fn many_inserts_split_pages_and_stay_ordered() {
     let p = tmpfile("split");
     let mut t = BTree::open(&p).unwrap();
-    let ops: Vec<_> = (0..3000u64).map(|i| ((i * 7919 % 3000), i)).map(|(k, i)| (key(k), Some(val(i)))).collect();
+    let ops: Vec<_> = (0..3000u64)
+        .map(|i| ((i * 7919 % 3000), i))
+        .map(|(k, i)| (key(k), Some(val(i))))
+        .collect();
     for chunk in ops.chunks(100) {
         t.apply(chunk).unwrap();
     }
@@ -67,7 +78,9 @@ fn range_bounds_and_limit() {
     let mut t = BTree::open(&p).unwrap();
     let ops: Vec<_> = (0..1000u64).map(|i| (key(i), Some(val(i)))).collect();
     t.apply(&ops).unwrap();
-    let r = t.range(Some(&key(100)), Some(&key(110)), usize::MAX).unwrap();
+    let r = t
+        .range(Some(&key(100)), Some(&key(110)), usize::MAX)
+        .unwrap();
     assert_eq!(r.len(), 10);
     assert_eq!(r[0].0, key(100));
     assert_eq!(r[9].0, key(109));
@@ -109,7 +122,9 @@ fn matches_model_under_random_operations() {
     for _ in 0..200 {
         let mut batch = Vec::new();
         for _ in 0..25 {
-            state = state.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            state = state
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
             let k = key((state >> 33) % 600);
             if (state >> 20) % 3 == 0 {
                 batch.push((k.clone(), None));
@@ -149,7 +164,10 @@ fn invalid_batch_changes_nothing() {
     let p = tmpfile("invalid");
     let mut t = BTree::open(&p).unwrap();
     t.insert(b"keep", b"me").unwrap();
-    let batch = vec![(b"new".to_vec(), Some(b"v".to_vec())), (vec![b'k'; 600], Some(b"v".to_vec()))];
+    let batch = vec![
+        (b"new".to_vec(), Some(b"v".to_vec())),
+        (vec![b'k'; 600], Some(b"v".to_vec())),
+    ];
     assert!(matches!(t.apply(&batch), Err(Error::InvalidInput(_))));
     assert_eq!(t.get(b"new").unwrap(), None);
     assert_eq!(t.len(), 1);
@@ -225,10 +243,17 @@ fn overwriting_the_same_keys_reuses_pages() {
     let ops: Vec<_> = (0..300u64).map(|i| (key(i), Some(val(i)))).collect();
     t.apply(&ops).unwrap();
     for round in 0..200u64 {
-        let ops: Vec<_> = (0..300u64).step_by(7).map(|i| (key(i), Some(val(i + round)))).collect();
+        let ops: Vec<_> = (0..300u64)
+            .step_by(7)
+            .map(|i| (key(i), Some(val(i + round))))
+            .collect();
         t.apply(&ops).unwrap();
     }
-    assert!(t.pages_in_file() < 200, "file grew to {}", t.pages_in_file());
+    assert!(
+        t.pages_in_file() < 200,
+        "file grew to {}",
+        t.pages_in_file()
+    );
     t.check().unwrap();
     for i in (0..300u64).step_by(7) {
         assert_eq!(t.get(&key(i)).unwrap(), Some(val(i + 199)));
@@ -247,7 +272,16 @@ fn reuse_never_damages_the_fallback_generation() {
         for round in 0..60u64 {
             before_last = model.clone();
             let ops: Vec<_> = (0..120u64)
-                .map(|i| (key((i * 13 + round) % 200), if (i + round) % 5 == 0 { None } else { Some(val(i + round)) }))
+                .map(|i| {
+                    (
+                        key((i * 13 + round) % 200),
+                        if (i + round) % 5 == 0 {
+                            None
+                        } else {
+                            Some(val(i + round))
+                        },
+                    )
+                })
                 .collect();
             for (k, v) in &ops {
                 match v {
@@ -278,13 +312,19 @@ fn reopen_recovers_free_pages() {
     let p = tmpfile("reopenfree");
     for cycle in 0..30u64 {
         let mut t = BTree::open(&p).unwrap();
-        let ops: Vec<_> = (0..200u64).map(|i| (key(i), Some(val(i + cycle)))).collect();
+        let ops: Vec<_> = (0..200u64)
+            .map(|i| (key(i), Some(val(i + cycle))))
+            .collect();
         t.apply(&ops).unwrap();
         t.apply(&ops).unwrap();
         t.check().unwrap();
     }
     let mut t = BTree::open(&p).unwrap();
-    assert!(t.pages_in_file() < 150, "file grew to {}", t.pages_in_file());
+    assert!(
+        t.pages_in_file() < 150,
+        "file grew to {}",
+        t.pages_in_file()
+    );
     assert!(t.free_page_count() > 0);
     assert_eq!(t.get(&key(5)).unwrap(), Some(val(5 + 29)));
     let _ = fs::remove_file(&p);

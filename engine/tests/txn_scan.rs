@@ -8,7 +8,9 @@ fn temp_dir(tag: &str) -> std::path::PathBuf {
 }
 
 fn keys(rows: &[(Vec<u8>, Vec<u8>)]) -> Vec<String> {
-    rows.iter().map(|(k, _)| String::from_utf8(k.clone()).unwrap()).collect()
+    rows.iter()
+        .map(|(k, _)| String::from_utf8(k.clone()).unwrap())
+        .collect()
 }
 
 #[test]
@@ -16,7 +18,8 @@ fn finite_limit_scan_matches_unlimited_merge_prefix() {
     let dir = temp_dir("merge");
     let kv = Kv::new(DiskStore::open(&dir).unwrap());
     for id in 1..=5 {
-        kv.put(format!("p/{:02}", id), format!("disk{}", id)).unwrap();
+        kv.put(format!("p/{:02}", id), format!("disk{}", id))
+            .unwrap();
     }
     kv.put("q/1", "other").unwrap();
     let view = kv.view();

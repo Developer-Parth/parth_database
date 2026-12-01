@@ -89,7 +89,9 @@ pub fn read(tree: &mut BTree, physical: Vec<u8>) -> Result<Vec<u8>> {
     };
     let mut out = Vec::with_capacity(head.len);
     for index in 0..chunk_count(head.len) {
-        let chunk = tree.get(&chunk_key(head.id, index))?.ok_or_else(|| corrupt("missing overflow chunk"))?;
+        let chunk = tree
+            .get(&chunk_key(head.id, index))?
+            .ok_or_else(|| corrupt("missing overflow chunk"))?;
         if chunk.len() != CHUNK_SIZE.min(head.len - out.len()) {
             return Err(corrupt("overflow chunk has the wrong length"));
         }
@@ -101,7 +103,11 @@ pub fn read(tree: &mut BTree, physical: Vec<u8>) -> Result<Vec<u8>> {
     Ok(out)
 }
 
-fn old_head(tree: &mut BTree, seen: &HashMap<Vec<u8>, Option<Head>>, key: &[u8]) -> Result<Option<Head>> {
+fn old_head(
+    tree: &mut BTree,
+    seen: &HashMap<Vec<u8>, Option<Head>>,
+    key: &[u8],
+) -> Result<Option<Head>> {
     if let Some(known) = seen.get(key) {
         return Ok(*known);
     }
@@ -121,7 +127,9 @@ pub fn plan(tree: &mut BTree, batch: &Batch) -> Result<Vec<(Vec<u8>, Option<Vec<
             Op::Put(k, _) | Op::Delete(k) => k,
         };
         if is_reserved(key) {
-            return Err(Error::InvalidInput("keys beginning 0x00 'N' or 0x00 'O' are reserved".into()));
+            return Err(Error::InvalidInput(
+                "keys beginning 0x00 'N' or 0x00 'O' are reserved".into(),
+            ));
         }
         if let Some(old) = old_head(tree, &seen, key)? {
             for index in 0..chunk_count(old.len) {
@@ -136,10 +144,16 @@ pub fn plan(tree: &mut BTree, batch: &Batch) -> Result<Vec<(Vec<u8>, Option<Vec<
             }
             Op::Put(_, value) => {
                 if value.len() > MAX_VALUE {
-                    return Err(Error::InvalidInput("value exceeds the 1 MiB storage limit".into()));
+                    return Err(Error::InvalidInput(
+                        "value exceeds the 1 MiB storage limit".into(),
+                    ));
                 }
                 if value.len() > INLINE_MAX || value.starts_with(&SENTINEL) {
-                    let head = Head { len: value.len(), id: next, crc: crc32(value) };
+                    let head = Head {
+                        len: value.len(),
+                        id: next,
+                        crc: crc32(value),
+                    };
                     next += 1;
                     for (index, piece) in value.chunks(CHUNK_SIZE).enumerate() {
                         out.insert(chunk_key(head.id, index), Some(piece.to_vec()));
@@ -218,7 +232,9 @@ pub fn verify(tree: &mut BTree) -> Result<()> {
         }
     }
     if stored != expected || stored != recorded {
-        return Err(corrupt("overflow chunk count does not match the stored heads"));
+        return Err(corrupt(
+            "overflow chunk count does not match the stored heads",
+        ));
     }
     Ok(())
 }

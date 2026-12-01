@@ -45,15 +45,25 @@ struct Response {
 
 pub fn start(db: Database, config: Config) -> Result<Server> {
     if config.token.len() < MIN_TOKEN_LEN {
-        return Err(Error::InvalidInput(format!("token must be at least {MIN_TOKEN_LEN} characters")));
+        return Err(Error::InvalidInput(format!(
+            "token must be at least {MIN_TOKEN_LEN} characters"
+        )));
     }
-    let wanted: SocketAddr = config.addr.parse().map_err(|_| Error::InvalidInput("invalid listen address".into()))?;
+    let wanted: SocketAddr = config
+        .addr
+        .parse()
+        .map_err(|_| Error::InvalidInput("invalid listen address".into()))?;
     if !wanted.ip().is_loopback() && !config.allow_remote {
-        return Err(Error::InvalidInput("refusing a non-loopback address without allow_remote".into()));
+        return Err(Error::InvalidInput(
+            "refusing a non-loopback address without allow_remote".into(),
+        ));
     }
     let listener = Arc::new(TcpListener::bind(wanted)?);
     let addr = listener.local_addr()?;
-    let ctx = Arc::new(Context { db: Mutex::new(db), token: config.token });
+    let ctx = Arc::new(Context {
+        db: Mutex::new(db),
+        token: config.token,
+    });
     for _ in 0..WORKERS {
         let listener = Arc::clone(&listener);
         let ctx = Arc::clone(&ctx);
@@ -80,23 +90,46 @@ fn handle(mut stream: TcpStream, ctx: &Context) -> std::io::Result<()> {
     write_response(&mut stream, &response)
 }
 
-fn is_asset(request: &Request) -> bool  {request.method == "GET" && asset_for(&request.path).is_some()}
+fn is_asset(request: &Request) -> bool {
+    request.method == "GET" && asset_for(&request.path).is_some()
+}
 
-fn asset_for(path: &str) -> Option<(&'static str, &'static str)> {let path = path.split('?').next().unwrap_or("");
-match path {
+fn asset_for(path: &str) -> Option<(&'static str, &'static str)> {
+    let path = path.split('?').next().unwrap_or("");
+    match path {
         "/" | "/index.html" => Some(("text/html; charset=utf-8", include_str!("../../index.html"))),
         "/style.css" => Some(("text/css; charset=utf-8", include_str!("../../style.css"))),
-        "/app.js" => Some(("text/javascript; charset=utf-8", include_str!("../../app.js"))),
-        "/csv.js" => Some(("text/javascript; charset=utf-8", include_str!("../../csv.js"))),
-        "/guarded.js" => Some(("text/javascript; charset=utf-8", include_str!("../../guarded.js"))),
-        "/history.js" => Some(("text/javascript; charset=utf-8", include_str!("../../history.js"))),
-        "/latest.js" => Some(("text/javascript; charset=utf-8", include_str!("../../latest.js"))),
-        "/paging.js" => Some(("text/javascript; charset=utf-8", include_str!("../../paging.js"))),
-        "/resultpager.js" => Some(("text/javascript; charset=utf-8", include_str!("../../resultpager.js"))),
+        "/app.js" => Some((
+            "text/javascript; charset=utf-8",
+            include_str!("../../app.js"),
+        )),
+        "/csv.js" => Some((
+            "text/javascript; charset=utf-8",
+            include_str!("../../csv.js"),
+        )),
+        "/guarded.js" => Some((
+            "text/javascript; charset=utf-8",
+            include_str!("../../guarded.js"),
+        )),
+        "/history.js" => Some((
+            "text/javascript; charset=utf-8",
+            include_str!("../../history.js"),
+        )),
+        "/latest.js" => Some((
+            "text/javascript; charset=utf-8",
+            include_str!("../../latest.js"),
+        )),
+        "/paging.js" => Some((
+            "text/javascript; charset=utf-8",
+            include_str!("../../paging.js"),
+        )),
+        "/resultpager.js" => Some((
+            "text/javascript; charset=utf-8",
+            include_str!("../../resultpager.js"),
+        )),
         _ => None,
+    }
 }
-}
-
 
 fn write_asset(stream: &mut TcpStream, request: &Request) -> std::io::Result<()> {
     let (content_type, body) = asset_for(&request.path).unwrap_or(("text/plain", ""));
@@ -105,7 +138,6 @@ fn write_asset(stream: &mut TcpStream, request: &Request) -> std::io::Result<()>
     stream.write_all(body.as_bytes())?;
     stream.flush()
 }
-
 
 fn find_header_end(buf: &[u8]) -> Option<usize> {
     buf.windows(4).position(|w| w == b"\r\n\r\n")
@@ -121,13 +153,16 @@ fn read_request(stream: &mut TcpStream) -> std::result::Result<Request, Response
         if buf.len() > MAX_HEADER_BYTES {
             return Err(error_response(431, "headers too large"));
         }
-        let n = stream.read(&mut chunk).map_err(|_| error_response(408, "read failed"))?;
+        let n = stream
+            .read(&mut chunk)
+            .map_err(|_| error_response(408, "read failed"))?;
         if n == 0 {
             return Err(error_response(400, "incomplete request"));
         }
         buf.extend_from_slice(&chunk[..n]);
     };
-    let head = String::from_utf8(buf[..header_end].to_vec()).map_err(|_| error_response(400, "invalid header encoding"))?;
+    let head = String::from_utf8(buf[..header_end].to_vec())
+        .map_err(|_| error_response(400, "invalid header encoding"))?;
     let mut lines = head.split("\r\n");
     let mut parts = lines.next().unwrap_or("").split(' ');
     let method = parts.next().unwrap_or("").to_string();
@@ -140,9 +175,13 @@ fn read_request(stream: &mut TcpStream) -> std::result::Result<Request, Response
             match name.trim().to_ascii_lowercase().as_str() {
                 "authorization" => authorization = Some(value.to_string()),
                 "content-length" => {
-                    content_length = value.parse().map_err(|_| error_response(400, "bad content length"))?;
+                    content_length = value
+                        .parse()
+                        .map_err(|_| error_response(400, "bad content length"))?;
                 }
-                "transfer-encoding" => return Err(error_response(400, "transfer encoding is not supported")),
+                "transfer-encoding" => {
+                    return Err(error_response(400, "transfer encoding is not supported"))
+                }
                 _ => {}
             }
         }
@@ -152,26 +191,44 @@ fn read_request(stream: &mut TcpStream) -> std::result::Result<Request, Response
     }
     let mut body = buf[header_end + 4..].to_vec();
     while body.len() < content_length {
-        let n = stream.read(&mut chunk).map_err(|_| error_response(408, "read failed"))?;
+        let n = stream
+            .read(&mut chunk)
+            .map_err(|_| error_response(408, "read failed"))?;
         if n == 0 {
             return Err(error_response(400, "incomplete body"));
         }
         body.extend_from_slice(&chunk[..n]);
     }
     body.truncate(content_length);
-    Ok(Request { method, path, authorization, body })
+    Ok(Request {
+        method,
+        path,
+        authorization,
+        body,
+    })
 }
 
 fn object(fields: Vec<(&str, Json)>) -> Json {
-    Json::Object(fields.into_iter().map(|(k, v)| (k.to_string(), v)).collect::<BTreeMap<_, _>>())
+    Json::Object(
+        fields
+            .into_iter()
+            .map(|(k, v)| (k.to_string(), v))
+            .collect::<BTreeMap<_, _>>(),
+    )
 }
 
 fn json_response(status: u16, body: Json) -> Response {
-    Response { status, body: body.to_string_compact() }
+    Response {
+        status,
+        body: body.to_string_compact(),
+    }
 }
 
 fn error_response(status: u16, message: &str) -> Response {
-    json_response(status, object(vec![("error", Json::String(message.into()))]))
+    json_response(
+        status,
+        object(vec![("error", Json::String(message.into()))]),
+    )
 }
 
 fn engine_error(error: Error) -> Response {
@@ -191,15 +248,22 @@ fn constant_eq(a: &[u8], b: &[u8]) -> bool {
 }
 
 fn authorized(request: &Request, token: &str) -> bool {
-    let Some(header) = &request.authorization else { return false };
-    let Some(given) = header.strip_prefix("Bearer ") else { return false };
+    let Some(header) = &request.authorization else {
+        return false;
+    };
+    let Some(given) = header.strip_prefix("Bearer ") else {
+        return false;
+    };
     constant_eq(given.as_bytes(), token.as_bytes())
 }
 
 fn route(request: &Request, ctx: &Context) -> Response {
     let path = request.path.split('?').next().unwrap_or("");
     if request.method == "OPTIONS" {
-        return Response { status: 204, body: String::new() };
+        return Response {
+            status: 204,
+            body: String::new(),
+        };
     }
     if path == "/api/health" {
         if request.method != "GET" {
@@ -213,9 +277,13 @@ fn route(request: &Request, ctx: &Context) -> Response {
     let segments: Vec<&str> = path.trim_matches('/').split('/').collect();
     match (request.method.as_str(), segments.as_slice()) {
         ("GET", ["api", "tables"]) => list_tables(ctx),
-        ("GET", ["api", "tables", name, "rows"]) => table_rows(ctx, name, request.path.split('?').nth(1).unwrap_or("")),
+        ("GET", ["api", "tables", name, "rows"]) => {
+            table_rows(ctx, name, request.path.split('?').nth(1).unwrap_or(""))
+        }
         ("POST", ["api", "sql"]) => run_sql(ctx, &request.body),
-        (_, ["api", "tables"]) | (_, ["api", "sql"]) | (_, ["api", "tables", _, "rows"]) => error_response(405, "method not allowed"),
+        (_, ["api", "tables"]) | (_, ["api", "sql"]) | (_, ["api", "tables", _, "rows"]) => {
+            error_response(405, "method not allowed")
+        }
         _ => error_response(404, "not found"),
     }
 }
@@ -242,9 +310,22 @@ fn value_json(value: &Value) -> Json {
 }
 
 pub(crate) fn result_json(result: &QueryResult) -> Json {
-    let rows = result.rows.iter().map(|row| Json::Array(row.iter().map(value_json).collect())).collect();
+    let rows = result
+        .rows
+        .iter()
+        .map(|row| Json::Array(row.iter().map(value_json).collect()))
+        .collect();
     object(vec![
-        ("columns", Json::Array(result.columns.iter().map(|c| Json::String(c.clone())).collect())),
+        (
+            "columns",
+            Json::Array(
+                result
+                    .columns
+                    .iter()
+                    .map(|c| Json::String(c.clone()))
+                    .collect(),
+            ),
+        ),
         ("rows", Json::Array(rows)),
         ("affected", Json::Number(result.affected as f64)),
         ("truncated", Json::Bool(result.truncated)),
@@ -270,7 +351,10 @@ fn list_tables(ctx: &Context) -> Response {
                             ])
                         })
                         .collect();
-                    object(vec![("name", Json::String(s.name.clone())), ("columns", Json::Array(columns))])
+                    object(vec![
+                        ("name", Json::String(s.name.clone())),
+                        ("columns", Json::Array(columns)),
+                    ])
                 })
                 .collect();
             json_response(200, object(vec![("tables", Json::Array(items))]))
@@ -286,7 +370,10 @@ fn query_number(query: &str, key: &str) -> std::result::Result<Option<usize>, Re
             let value = parts.next().unwrap_or("");
             return match value.parse::<usize>() {
                 Ok(n) => Ok(Some(n)),
-                Err(_) => Err(error_response(400, &format!("{key} must be a non-negative integer"))),
+                Err(_) => Err(error_response(
+                    400,
+                    &format!("{key} must be a non-negative integer"),
+                )),
             };
         }
     }
@@ -316,7 +403,10 @@ fn table_rows(ctx: &Context, name: &str, query: &str) -> Response {
         },
         Err(e) => return engine_error(e),
     };
-    match execute(&db, &format!("SELECT * FROM {name} LIMIT {limit} OFFSET {offset}")) {
+    match execute(
+        &db,
+        &format!("SELECT * FROM {name} LIMIT {limit} OFFSET {offset}"),
+    ) {
         Ok(result) => {
             let mut body = result_json(&result);
             if let Json::Object(map) = &mut body {
@@ -331,8 +421,12 @@ fn table_rows(ctx: &Context, name: &str, query: &str) -> Response {
 }
 
 fn run_sql(ctx: &Context, body: &[u8]) -> Response {
-    let Ok(text) = std::str::from_utf8(body) else { return error_response(400, "body must be UTF-8") };
-    let Ok(json) = parse(text) else { return error_response(400, "body must be valid JSON") };
+    let Ok(text) = std::str::from_utf8(body) else {
+        return error_response(400, "body must be UTF-8");
+    };
+    let Ok(json) = parse(text) else {
+        return error_response(400, "body must be valid JSON");
+    };
     let Some(sql) = json.get("sql").and_then(|v| v.as_str()) else {
         return error_response(400, "body must be an object with a string field named sql");
     };
@@ -342,7 +436,10 @@ fn run_sql(ctx: &Context, body: &[u8]) -> Response {
         Ok(Outcome::Transaction { committed, results }) => {
             let mut map = std::collections::BTreeMap::new();
             map.insert("committed".to_string(), Json::Bool(committed));
-            map.insert("results".to_string(), Json::Array(results.iter().map(result_json).collect()));
+            map.insert(
+                "results".to_string(),
+                Json::Array(results.iter().map(result_json).collect()),
+            );
             json_response(200, Json::Object(map))
         }
         Err(e) => engine_error(e),

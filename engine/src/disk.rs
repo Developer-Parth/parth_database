@@ -1,6 +1,6 @@
 use crate::btree::{BTree, TreeReport};
-use crate::overflow;
 use crate::error::{Error, Result};
+use crate::overflow;
 use crate::store::{Batch, Options, Store};
 use std::fs::{self, File, OpenOptions};
 use std::path::{Path, PathBuf};
@@ -41,7 +41,9 @@ fn migrate_legacy(dir: &Path) -> Result<()> {
     let result = copy_legacy_entries(dir, &tmp);
     if let Err(e) = result {
         let _ = fs::remove_file(&tmp);
-        return Err(Error::InvalidInput(format!("cannot migrate existing data: {e}")));
+        return Err(Error::InvalidInput(format!(
+            "cannot migrate existing data: {e}"
+        )));
     }
     fs::rename(&tmp, dir.join(DATA_FILE))?;
     Ok(())
@@ -52,7 +54,10 @@ fn copy_legacy_entries(dir: &Path, tmp: &Path) -> Result<()> {
     let mut tree = BTree::open(tmp)?;
     let entries = legacy.range(None, None, usize::MAX);
     for chunk in entries.chunks(MIGRATION_CHUNK) {
-        let ops: Vec<(Vec<u8>, Option<Vec<u8>>)> = chunk.iter().map(|(k, v)| (k.clone(), Some(v.clone()))).collect();
+        let ops: Vec<(Vec<u8>, Option<Vec<u8>>)> = chunk
+            .iter()
+            .map(|(k, v)| (k.clone(), Some(v.clone())))
+            .collect();
         tree.apply(&ops)?;
     }
     if tree.len() != entries.len() as u64 {
@@ -69,7 +74,11 @@ impl DiskStore {
         if !data.exists() && has_legacy_files(&dir) {
             migrate_legacy(&dir)?;
         }
-        let lock = OpenOptions::new().read(true).write(true).create(true).open(dir.join("LOCK"))?;
+        let lock = OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create(true)
+            .open(dir.join("LOCK"))?;
         match lock.try_lock() {
             Ok(()) => {}
             Err(std::fs::TryLockError::WouldBlock) => return Err(Error::Locked),
@@ -77,12 +86,22 @@ impl DiskStore {
         }
         let _ = fs::remove_file(dir.join(MIGRATION_FILE));
         let tree = BTree::open(&data)?;
-        Ok(DiskStore { inner: Arc::new(Inner { tree: Mutex::new(tree), _lock: Some(lock) }) })
+        Ok(DiskStore {
+            inner: Arc::new(Inner {
+                tree: Mutex::new(tree),
+                _lock: Some(lock),
+            }),
+        })
     }
 
     pub fn in_memory() -> Result<DiskStore> {
         let tree = BTree::in_memory()?;
-        Ok(DiskStore { inner: Arc::new(Inner { tree: Mutex::new(tree), _lock: None }) })
+        Ok(DiskStore {
+            inner: Arc::new(Inner {
+                tree: Mutex::new(tree),
+                _lock: None,
+            }),
+        })
     }
 
     fn tree(&self) -> std::sync::MutexGuard<'_, BTree> {
@@ -129,26 +148,42 @@ impl DiskStore {
         tree.apply(&planned)
     }
 
-    pub fn range(&self, start: Option<&[u8]>, end: Option<&[u8]>, limit: usize) -> Result<Vec<(Vec<u8>, Vec<u8>)>> {
+    pub fn range(
+        &self,
+        start: Option<&[u8]>,
+        end: Option<&[u8]>,
+        limit: usize,
+    ) -> Result<Vec<(Vec<u8>, Vec<u8>)>> {
         overflow::visible_range(&mut self.tree(), start, end, limit)
     }
 
-pub fn scan_prefix_each<F: FnMut(&[u8], &[u8]) -> Result<bool>>(&self, prefix: &[u8], chunk: usize, mut visit: F) -> Result<()> {
-let chunk = chunk.max(1);
-let end = prefix_end(prefix);
-let mut cursor = prefix.to_vec();
-let mut tree = self.tree();
-loop {
-let pairs = overflow::visible_range(&mut tree, Some(cursor.as_slice()), end.as_deref(), chunk)?;
-for (key, value) in &pairs {
-if !visit(key, value)? { return Ok(()); }
-}
-match pairs.last() {
-Some((key, _)) if pairs.len() == chunk => { cursor = key.clone(); cursor.push(0); }
-_ => return Ok(()),
-}
-}
-}
+    pub fn scan_prefix_each<F: FnMut(&[u8], &[u8]) -> Result<bool>>(
+        &self,
+        prefix: &[u8],
+        chunk: usize,
+        mut visit: F,
+    ) -> Result<()> {
+        let chunk = chunk.max(1);
+        let end = prefix_end(prefix);
+        let mut cursor = prefix.to_vec();
+        let mut tree = self.tree();
+        loop {
+            let pairs =
+                overflow::visible_range(&mut tree, Some(cursor.as_slice()), end.as_deref(), chunk)?;
+            for (key, value) in &pairs {
+                if !visit(key, value)? {
+                    return Ok(());
+                }
+            }
+            match pairs.last() {
+                Some((key, _)) if pairs.len() == chunk => {
+                    cursor = key.clone();
+                    cursor.push(0);
+                }
+                _ => return Ok(()),
+            }
+        }
+    }
 
     pub fn scan_prefix(&self, prefix: &[u8], limit: usize) -> Result<Vec<(Vec<u8>, Vec<u8>)>> {
         let end = prefix_end(prefix);

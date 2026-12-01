@@ -17,7 +17,10 @@ fn seeded(tag: &str) -> (Database, PathBuf) {
     let dir = temp_dir(tag);
     let db = Database::open(&dir).unwrap();
     q(&db, "CREATE TABLE users (id INT PRIMARY KEY, name TEXT)");
-    q(&db, "INSERT INTO users VALUES (1, 'alan'), (2, 'bea'), (3, 'cara')");
+    q(
+        &db,
+        "INSERT INTO users VALUES (1, 'alan'), (2, 'bea'), (3, 'cara')",
+    );
     (db, dir)
 }
 
@@ -44,14 +47,21 @@ fn commit_applies_every_statement() {
     assert!(committed);
     assert_eq!(done.len(), 3);
     assert_eq!(count(&db, "users"), Value::Int(3));
-    assert_eq!(q(&db, "SELECT name FROM users WHERE id = 2").rows[0][0], Value::Text("bee".into()));
+    assert_eq!(
+        q(&db, "SELECT name FROM users WHERE id = 2").rows[0][0],
+        Value::Text("bee".into())
+    );
     let _ = std::fs::remove_dir_all(dir);
 }
 
 #[test]
 fn rollback_discards_everything() {
     let (db, dir) = seeded("rollback");
-    let outcome = execute_script(&db, "BEGIN; INSERT INTO users VALUES (4, 'dev'); DELETE FROM users WHERE id = 1; ROLLBACK").unwrap();
+    let outcome = execute_script(
+        &db,
+        "BEGIN; INSERT INTO users VALUES (4, 'dev'); DELETE FROM users WHERE id = 1; ROLLBACK",
+    )
+    .unwrap();
     let (committed, _) = results(outcome);
     assert!(!committed);
     assert_eq!(count(&db, "users"), Value::Int(3));
@@ -71,9 +81,15 @@ fn missing_commit_persists_nothing() {
 #[test]
 fn failing_statement_leaves_no_partial_writes() {
     let (db, dir) = seeded("fail");
-    let outcome = execute_script(&db, "BEGIN; INSERT INTO users VALUES (4, 'dev'); INSERT INTO users VALUES (1, 'dup'); COMMIT");
+    let outcome = execute_script(
+        &db,
+        "BEGIN; INSERT INTO users VALUES (4, 'dev'); INSERT INTO users VALUES (1, 'dup'); COMMIT",
+    );
     assert!(outcome.is_err());
-    let outcome = execute_script(&db, "BEGIN; INSERT INTO users VALUES (5, 'eve'); SELECT * FROM missing; COMMIT");
+    let outcome = execute_script(
+        &db,
+        "BEGIN; INSERT INTO users VALUES (5, 'eve'); SELECT * FROM missing; COMMIT",
+    );
     assert!(outcome.is_err());
     assert_eq!(count(&db, "users"), Value::Int(3));
     assert_eq!(q(&db, "SELECT id FROM users WHERE id = 4").rows.len(), 0);
@@ -108,7 +124,11 @@ fn schema_changes_are_transactional() {
     let (_, done) = results(outcome);
     assert_eq!(done[2].rows[0][0], Value::Int(1));
     assert_eq!(count(&db, "notes"), Value::Int(1));
-    execute_script(&db, "BEGIN; CREATE TABLE temp (id INT PRIMARY KEY); DROP TABLE notes; ROLLBACK").unwrap();
+    execute_script(
+        &db,
+        "BEGIN; CREATE TABLE temp (id INT PRIMARY KEY); DROP TABLE notes; ROLLBACK",
+    )
+    .unwrap();
     assert!(execute(&db, "SELECT * FROM temp").is_err());
     assert_eq!(count(&db, "notes"), Value::Int(1));
     execute_script(&db, "BEGIN; DROP TABLE notes; COMMIT").unwrap();

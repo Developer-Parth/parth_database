@@ -12,7 +12,9 @@ fn temp_dir(tag: &str) -> PathBuf {
 
 fn chunk_keys(dir: &PathBuf) -> usize {
     let mut tree = BTree::open(dir.join("data.pdb")).unwrap();
-    tree.range(Some(&[0u8, b'O']), Some(&[0u8, b'P']), 100000).unwrap().len()
+    tree.range(Some(&[0u8, b'O']), Some(&[0u8, b'P']), 100000)
+        .unwrap()
+        .len()
 }
 
 fn body_of(db: &Database, id: i64) -> Option<String> {
@@ -68,13 +70,21 @@ fn rolled_back_transaction_leaves_no_chunks_and_commit_keeps_them() {
     {
         let db = Database::open(&dir).unwrap();
         execute(&db, "CREATE TABLE t (id INT PRIMARY KEY, body TEXT)").unwrap();
-        execute_script(&db, &format!("BEGIN; INSERT INTO t VALUES (1, '{big}'); ROLLBACK;")).unwrap();
+        execute_script(
+            &db,
+            &format!("BEGIN; INSERT INTO t VALUES (1, '{big}'); ROLLBACK;"),
+        )
+        .unwrap();
         assert_eq!(body_of(&db, 1), None);
     }
     assert_eq!(chunk_keys(&dir), 0);
     {
         let db = Database::open(&dir).unwrap();
-        execute_script(&db, &format!("BEGIN; INSERT INTO t VALUES (2, '{big}'); COMMIT;")).unwrap();
+        execute_script(
+            &db,
+            &format!("BEGIN; INSERT INTO t VALUES (2, '{big}'); COMMIT;"),
+        )
+        .unwrap();
         assert_eq!(body_of(&db, 2), Some(big.clone()));
     }
     assert_eq!(chunk_keys(&dir), 8);

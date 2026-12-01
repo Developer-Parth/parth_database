@@ -28,7 +28,10 @@ impl std::error::Error for ParseError {}
 const MAX_DEPTH: usize = 128;
 
 pub fn parse(input: &str) -> Result<Json, ParseError> {
-    let mut parser = Parser { bytes: input.as_bytes(), pos: 0 };
+    let mut parser = Parser {
+        bytes: input.as_bytes(),
+        pos: 0,
+    };
     parser.skip_whitespace();
     let value = parser.value(0)?;
     parser.skip_whitespace();
@@ -45,7 +48,10 @@ struct Parser<'a> {
 
 impl<'a> Parser<'a> {
     fn fail(&self, message: &str) -> ParseError {
-        ParseError { position: self.pos, message: message.to_string() }
+        ParseError {
+            position: self.pos,
+            message: message.to_string(),
+        }
     }
 
     fn peek(&self) -> Option<u8> {
@@ -139,7 +145,8 @@ impl<'a> Parser<'a> {
         }
         let text = std::str::from_utf8(&self.bytes[self.pos..self.pos + 4])
             .map_err(|_| self.fail("invalid unicode escape"))?;
-        let code = u32::from_str_radix(text, 16).map_err(|_| self.fail("invalid unicode escape"))?;
+        let code =
+            u32::from_str_radix(text, 16).map_err(|_| self.fail("invalid unicode escape"))?;
         self.pos += 4;
         Ok(code)
     }
@@ -167,7 +174,9 @@ impl<'a> Parser<'a> {
                 }
                 Some(b'\\') => {
                     self.pos += 1;
-                    let escape = self.peek().ok_or_else(|| self.fail("unterminated escape"))?;
+                    let escape = self
+                        .peek()
+                        .ok_or_else(|| self.fail("unterminated escape"))?;
                     self.pos += 1;
                     match escape {
                         b'"' => out.push('"'),
@@ -196,7 +205,10 @@ impl<'a> Parser<'a> {
                             } else {
                                 first
                             };
-                            out.push(char::from_u32(code).ok_or_else(|| self.fail("invalid code point"))?);
+                            out.push(
+                                char::from_u32(code)
+                                    .ok_or_else(|| self.fail("invalid code point"))?,
+                            );
                         }
                         _ => return Err(self.fail("invalid escape")),
                     }
@@ -355,13 +367,27 @@ mod tests {
     #[test]
     fn decodes_unicode_escapes_and_surrogates() {
         assert_eq!(parse("\"\\u00e9\"").unwrap(), Json::String("\u{e9}".into()));
-        assert_eq!(parse("\"\\ud83d\\ude00\"").unwrap(), Json::String("\u{1f600}".into()));
+        assert_eq!(
+            parse("\"\\ud83d\\ude00\"").unwrap(),
+            Json::String("\u{1f600}".into())
+        );
         assert!(parse("\"\\ud83d\"").is_err());
     }
 
     #[test]
     fn rejects_malformed_input() {
-        for bad in ["", "{", "[1,]", "{\"a\" 1}", "01", "1.", "\"abc", "tru", "[1] x", "\"\t\""] {
+        for bad in [
+            "",
+            "{",
+            "[1,]",
+            "{\"a\" 1}",
+            "01",
+            "1.",
+            "\"abc",
+            "tru",
+            "[1] x",
+            "\"\t\"",
+        ] {
             assert!(parse(bad).is_err(), "should reject {:?}", bad);
         }
     }

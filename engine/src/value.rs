@@ -13,20 +13,20 @@ pub enum Value {
 pub struct DecodeError(pub &'static str);
 
 fn compare_int_real(i: i64, r: f64) -> Ordering {
-if r.is_nan() {
-return Ordering::Less;
-}
-if r >= 9223372036854775808.0 {
-return Ordering::Less;
-}
-if r < -9223372036854775808.0 {
-return Ordering::Greater;
-}
-let whole = r.trunc();
-match i.cmp(&(whole as i64)) {
-Ordering::Equal => 0.0f64.total_cmp(&(r - whole + 0.0)),
-other => other,
-}
+    if r.is_nan() {
+        return Ordering::Less;
+    }
+    if r >= 9223372036854775808.0 {
+        return Ordering::Less;
+    }
+    if r < -9223372036854775808.0 {
+        return Ordering::Greater;
+    }
+    let whole = r.trunc();
+    match i.cmp(&(whole as i64)) {
+        Ordering::Equal => 0.0f64.total_cmp(&(r - whole + 0.0)),
+        other => other,
+    }
 }
 impl Value {
     pub fn compare(&self, other: &Value) -> Ordering {
@@ -99,7 +99,8 @@ impl Value {
                 *pos = end;
                 let stop = pos.checked_add(len).filter(|e| *e <= input.len());
                 let stop = stop.ok_or(DecodeError("truncated text"))?;
-                let text = std::str::from_utf8(&input[*pos..stop]).map_err(|_| DecodeError("invalid utf-8"))?;
+                let text = std::str::from_utf8(&input[*pos..stop])
+                    .map_err(|_| DecodeError("invalid utf-8"))?;
                 *pos = stop;
                 Ok(Value::Text(text.to_string()))
             }
@@ -196,7 +197,10 @@ mod tests {
     #[test]
     fn integer_keys_sort_like_integers() {
         let nums = [i64::MIN, -100, -1, 0, 1, 7, 1000, i64::MAX];
-        let keys: Vec<Vec<u8>> = nums.iter().map(|n| encode_key(&Value::Int(*n)).unwrap()).collect();
+        let keys: Vec<Vec<u8>> = nums
+            .iter()
+            .map(|n| encode_key(&Value::Int(*n)).unwrap())
+            .collect();
         for pair in keys.windows(2) {
             assert!(pair[0] < pair[1]);
         }
@@ -206,8 +210,14 @@ mod tests {
     fn compare_orders_mixed_values() {
         assert_eq!(Value::Null.compare(&Value::Int(0)), Ordering::Less);
         assert_eq!(Value::Int(2).compare(&Value::Real(2.5)), Ordering::Less);
-        assert_eq!(Value::Text("b".into()).compare(&Value::Text("a".into())), Ordering::Greater);
-        assert_eq!(Value::Int(9).compare(&Value::Text("a".into())), Ordering::Less);
+        assert_eq!(
+            Value::Text("b".into()).compare(&Value::Text("a".into())),
+            Ordering::Greater
+        );
+        assert_eq!(
+            Value::Int(9).compare(&Value::Text("a".into())),
+            Ordering::Less
+        );
     }
 
     #[test]

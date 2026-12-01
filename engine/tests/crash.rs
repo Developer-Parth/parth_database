@@ -32,7 +32,11 @@ fn datadir(name: &str) -> PathBuf {
 }
 
 fn start(dir: &PathBuf) -> Server {
-    let port = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+    let port = TcpListener::bind("127.0.0.1:0")
+        .unwrap()
+        .local_addr()
+        .unwrap()
+        .port();
     let addr: SocketAddr = format!("127.0.0.1:{}", port).parse().unwrap();
     let mut child = Command::new(env!("CARGO_BIN_EXE_parth_db"))
         .env("PARTH_DB_DIR", dir)
@@ -46,12 +50,21 @@ fn start(dir: &PathBuf) -> Server {
     let mut line = String::new();
     out.read_line(&mut line).unwrap();
     assert!(line.contains("listening"));
-    Server { child, addr, _out: out }
+    Server {
+        child,
+        addr,
+        _out: out,
+    }
 }
 
 fn try_sql(addr: SocketAddr, statement: &str) -> Option<(u16, String)> {
     let mut stream = TcpStream::connect(addr).ok()?;
-    let body = Json::Object([("sql".to_string(), Json::String(statement.into()))].into_iter().collect()).to_string_compact();
+    let body = Json::Object(
+        [("sql".to_string(), Json::String(statement.into()))]
+            .into_iter()
+            .collect(),
+    )
+    .to_string_compact();
     let request = format!(
         "POST /api/sql HTTP/1.1\r\nHost: localhost\r\nAuthorization: Bearer {}\r\nContent-Length: {}\r\n\r\n{}",
         TOKEN,
@@ -101,7 +114,12 @@ fn acknowledged_inserts_survive_hard_kill() {
     let dir = datadir("insert");
     let mut server = start(&dir);
     let addr = server.addr;
-    assert_eq!(try_sql(addr, "CREATE TABLE t (id INT PRIMARY KEY, v INT)").unwrap().0, 200);
+    assert_eq!(
+        try_sql(addr, "CREATE TABLE t (id INT PRIMARY KEY, v INT)")
+            .unwrap()
+            .0,
+        200
+    );
     let acked = Arc::new(AtomicUsize::new(0));
     let counter = acked.clone();
     let writer = thread::spawn(move || {
@@ -133,9 +151,19 @@ fn multi_row_update_is_all_or_nothing_after_hard_kill() {
     let dir = datadir("update");
     let mut server = start(&dir);
     let addr = server.addr;
-    assert_eq!(try_sql(addr, "CREATE TABLE t (id INT PRIMARY KEY, v INT)").unwrap().0, 200);
+    assert_eq!(
+        try_sql(addr, "CREATE TABLE t (id INT PRIMARY KEY, v INT)")
+            .unwrap()
+            .0,
+        200
+    );
     for id in 1..=100 {
-        assert_eq!(try_sql(addr, &format!("INSERT INTO t VALUES ({}, 0)", id)).unwrap().0, 200);
+        assert_eq!(
+            try_sql(addr, &format!("INSERT INTO t VALUES ({}, 0)", id))
+                .unwrap()
+                .0,
+            200
+        );
     }
     let acked = Arc::new(AtomicUsize::new(0));
     let counter = acked.clone();
@@ -168,17 +196,40 @@ fn transaction_commit_is_all_or_nothing_after_hard_kill() {
     let dir = datadir("txn");
     let mut server = start(&dir);
     let addr = server.addr;
-    assert_eq!(try_sql(addr, "CREATE TABLE a (id INT PRIMARY KEY, v INT)").unwrap().0, 200);
-    assert_eq!(try_sql(addr, "CREATE TABLE b (id INT PRIMARY KEY, v INT)").unwrap().0, 200);
+    assert_eq!(
+        try_sql(addr, "CREATE TABLE a (id INT PRIMARY KEY, v INT)")
+            .unwrap()
+            .0,
+        200
+    );
+    assert_eq!(
+        try_sql(addr, "CREATE TABLE b (id INT PRIMARY KEY, v INT)")
+            .unwrap()
+            .0,
+        200
+    );
     for id in 1..50 {
-        assert_eq!(try_sql(addr, &format!("INSERT INTO a VALUES ({}, 0)", id)).unwrap().0, 200);
-        assert_eq!(try_sql(addr, &format!("INSERT INTO b VALUES ({}, 0)", id)).unwrap().0, 200);
+        assert_eq!(
+            try_sql(addr, &format!("INSERT INTO a VALUES ({}, 0)", id))
+                .unwrap()
+                .0,
+            200
+        );
+        assert_eq!(
+            try_sql(addr, &format!("INSERT INTO b VALUES ({}, 0)", id))
+                .unwrap()
+                .0,
+            200
+        );
     }
     let acked = Arc::new(AtomicUsize::new(0));
     let counter = acked.clone();
     let writer = thread::spawn(move || {
         for k in 1..100000usize {
-            let script = format!("BEGIN; UPDATE a SET v = {}; UPDATE b SET v = {}; COMMIT;", k, k);
+            let script = format!(
+                "BEGIN; UPDATE a SET v = {}; UPDATE b SET v = {}; COMMIT;",
+                k, k
+            );
             match try_sql(addr, &script) {
                 Some((200, _)) => counter.store(k, Ordering::SeqCst),
                 _ => break,
@@ -200,12 +251,52 @@ fn transaction_commit_is_all_or_nothing_after_hard_kill() {
         assert_eq!(row[1], value);
     }
     drop(second);
-    let _ = std
-::fs::remove_dir_all(&dir);
-
+    let _ = std::fs::remove_dir_all(&dir);
 }
 
-#[test] fn aggregates_over_transaction_pairs_are_consistent_after_hard_kill() { let dir = datadir("aggpairs"); let mut server = start(&dir); let addr = server.addr; assert_eq!(try_sql(addr, "CREATE TABLE p (id INT PRIMARY KEY, k INT, side INT)").unwrap().0, 200); let acked = Arc::new(AtomicUsize::new(0)); let counter = acked.clone(); let writer = thread::spawn(move || { for k in 1..100000usize { let script = format!("BEGIN; INSERT INTO p VALUES ({}, {}, 0); INSERT INTO p VALUES ({}, {}, 1); COMMIT;", k, k, k + 1000000, k); match try_sql(addr, &script) { Some((200, _)) => counter.store(k, Ordering::SeqCst), _ => break, } } }); kill_when_acked(&mut server, &acked, 30); writer.join().unwrap(); let confirmed = acked.load(Ordering::SeqCst) as f64; let second = start(&dir); let sides = rows(second.addr, "SELECT side, COUNT(*) FROM p GROUP BY side ORDER BY side"); assert_eq!(sides.len(), 2); assert_eq!(sides[0][1], sides[1][1]); assert!(sides[0][1] >= confirmed); let lone = rows(second.addr, "SELECT k FROM p GROUP BY k HAVING COUNT(*) = 1"); assert_eq!(lone.len(), 0); let distinct = rows(second.addr, "SELECT COUNT(DISTINCT k) FROM p"); assert_eq!(distinct[0][0], sides[0][1]); drop(second); let _ = std::fs::remove_dir_all(&dir); }
+#[test]
+fn aggregates_over_transaction_pairs_are_consistent_after_hard_kill() {
+    let dir = datadir("aggpairs");
+    let mut server = start(&dir);
+    let addr = server.addr;
+    assert_eq!(
+        try_sql(addr, "CREATE TABLE p (id INT PRIMARY KEY, k INT, side INT)")
+            .unwrap()
+            .0,
+        200
+    );
+    let acked = Arc::new(AtomicUsize::new(0));
+    let counter = acked.clone();
+    let writer = thread::spawn(move || {
+        for k in 1..100000usize {
+            let script = format!("BEGIN; INSERT INTO p VALUES ({}, {}, 0); INSERT INTO p VALUES ({}, {}, 1); COMMIT;", k, k, k + 1000000, k);
+            match try_sql(addr, &script) {
+                Some((200, _)) => counter.store(k, Ordering::SeqCst),
+                _ => break,
+            }
+        }
+    });
+    kill_when_acked(&mut server, &acked, 30);
+    writer.join().unwrap();
+    let confirmed = acked.load(Ordering::SeqCst) as f64;
+    let second = start(&dir);
+    let sides = rows(
+        second.addr,
+        "SELECT side, COUNT(*) FROM p GROUP BY side ORDER BY side",
+    );
+    assert_eq!(sides.len(), 2);
+    assert_eq!(sides[0][1], sides[1][1]);
+    assert!(sides[0][1] >= confirmed);
+    let lone = rows(
+        second.addr,
+        "SELECT k FROM p GROUP BY k HAVING COUNT(*) = 1",
+    );
+    assert_eq!(lone.len(), 0);
+    let distinct = rows(second.addr, "SELECT COUNT(DISTINCT k) FROM p");
+    assert_eq!(distinct[0][0], sides[0][1]);
+    drop(second);
+    let _ = std::fs::remove_dir_all(&dir);
+}
 
 fn big_body(k: usize) -> String {
     let mut s = format!("body{}_", k);
@@ -220,14 +311,27 @@ fn large_value_transaction_pairs_are_all_or_nothing_after_hard_kill() {
     let dir = datadir("bigpair");
     let mut server = start(&dir);
     let addr = server.addr;
-    assert_eq!(try_sql(addr, "CREATE TABLE a (id INT PRIMARY KEY, body TEXT)").unwrap().0, 200);
-    assert_eq!(try_sql(addr, "CREATE TABLE b (id INT PRIMARY KEY, body TEXT)").unwrap().0, 200);
+    assert_eq!(
+        try_sql(addr, "CREATE TABLE a (id INT PRIMARY KEY, body TEXT)")
+            .unwrap()
+            .0,
+        200
+    );
+    assert_eq!(
+        try_sql(addr, "CREATE TABLE b (id INT PRIMARY KEY, body TEXT)")
+            .unwrap()
+            .0,
+        200
+    );
     let acked = Arc::new(AtomicUsize::new(0));
     let counter = acked.clone();
     let writer = thread::spawn(move || {
         for k in 1..100000usize {
             let body = big_body(k);
-            let script = format!("BEGIN; INSERT INTO a VALUES ({}, '{}'); INSERT INTO b VALUES ({}, '{}'); COMMIT;", k, body, k, body);
+            let script = format!(
+                "BEGIN; INSERT INTO a VALUES ({}, '{}'); INSERT INTO b VALUES ({}, '{}'); COMMIT;",
+                k, body, k, body
+            );
             match try_sql(addr, &script) {
                 Some((200, _)) => counter.store(k, Ordering::SeqCst),
                 _ => break,
@@ -245,7 +349,12 @@ fn large_value_transaction_pairs_are_all_or_nothing_after_hard_kill() {
     assert!(a.len() >= confirmed && a.len() <= confirmed + 1);
     for k in 1..=a.len() {
         for table in ["a", "b"] {
-            let sql = format!("SELECT COUNT(*) FROM {} WHERE id = {} AND body = '{}'", table, k, big_body(k));
+            let sql = format!(
+                "SELECT COUNT(*) FROM {} WHERE id = {} AND body = '{}'",
+                table,
+                k,
+                big_body(k)
+            );
             let found = rows(second.addr, &sql);
             assert_eq!(found[0][0], 1.0);
         }
@@ -259,9 +368,23 @@ fn large_value_update_pairs_are_all_or_nothing_after_hard_kill() {
     let dir = datadir("bigupd");
     let mut server = start(&dir);
     let addr = server.addr;
-    assert_eq!(try_sql(addr, "CREATE TABLE a (id INT PRIMARY KEY, body TEXT)").unwrap().0, 200);
-    assert_eq!(try_sql(addr, "CREATE TABLE b (id INT PRIMARY KEY, body TEXT)").unwrap().0, 200);
-    let seed = format!("BEGIN; INSERT INTO a VALUES (1, '{}'); INSERT INTO b VALUES (1, '{}'); COMMIT;", big_body(0), big_body(0));
+    assert_eq!(
+        try_sql(addr, "CREATE TABLE a (id INT PRIMARY KEY, body TEXT)")
+            .unwrap()
+            .0,
+        200
+    );
+    assert_eq!(
+        try_sql(addr, "CREATE TABLE b (id INT PRIMARY KEY, body TEXT)")
+            .unwrap()
+            .0,
+        200
+    );
+    let seed = format!(
+        "BEGIN; INSERT INTO a VALUES (1, '{}'); INSERT INTO b VALUES (1, '{}'); COMMIT;",
+        big_body(0),
+        big_body(0)
+    );
     assert_eq!(try_sql(addr, &seed).unwrap().0, 200);
     let acked = Arc::new(AtomicUsize::new(0));
     let counter = acked.clone();
@@ -280,10 +403,17 @@ fn large_value_update_pairs_are_all_or_nothing_after_hard_kill() {
     let confirmed = acked.load(Ordering::SeqCst);
     let second = start(&dir);
     let holds = |t: &str, r: usize| {
-        let sql = format!("SELECT COUNT(*) FROM {} WHERE id = 1 AND body = '{}'", t, big_body(r));
+        let sql = format!(
+            "SELECT COUNT(*) FROM {} WHERE id = 1 AND body = '{}'",
+            t,
+            big_body(r)
+        );
         rows(second.addr, &sql)[0][0] == 1.0
     };
-    let in_a = [confirmed, confirmed + 1].iter().copied().find(|r| holds("a", *r));
+    let in_a = [confirmed, confirmed + 1]
+        .iter()
+        .copied()
+        .find(|r| holds("a", *r));
     assert!(in_a.is_some());
     assert!(holds("b", in_a.unwrap()));
     assert_eq!(rows(second.addr, "SELECT id FROM a").len(), 1);
@@ -292,19 +422,31 @@ fn large_value_update_pairs_are_all_or_nothing_after_hard_kill() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-
 #[test]
 fn large_value_delete_pairs_are_all_or_nothing_after_hard_kill() {
     let dir = datadir("bigdel");
     let mut server = start(&dir);
     let addr = server.addr;
-    assert_eq!(try_sql(addr, "CREATE TABLE a (id INT PRIMARY KEY, body TEXT)").unwrap().0, 200);
-    assert_eq!(try_sql(addr, "CREATE TABLE b (id INT PRIMARY KEY, body TEXT)").unwrap().0, 200);
+    assert_eq!(
+        try_sql(addr, "CREATE TABLE a (id INT PRIMARY KEY, body TEXT)")
+            .unwrap()
+            .0,
+        200
+    );
+    assert_eq!(
+        try_sql(addr, "CREATE TABLE b (id INT PRIMARY KEY, body TEXT)")
+            .unwrap()
+            .0,
+        200
+    );
     let total = 100usize;
     let mut seed = String::from("BEGIN;");
     for k in 1..=total {
         let body = big_body(k);
-        seed.push_str(&format!(" INSERT INTO a VALUES ({}, '{}'); INSERT INTO b VALUES ({}, '{}');", k, body, k, body));
+        seed.push_str(&format!(
+            " INSERT INTO a VALUES ({}, '{}'); INSERT INTO b VALUES ({}, '{}');",
+            k, body, k, body
+        ));
     }
     seed.push_str(" COMMIT;");
     assert_eq!(try_sql(addr, &seed).unwrap().0, 200);
@@ -312,7 +454,10 @@ fn large_value_delete_pairs_are_all_or_nothing_after_hard_kill() {
     let counter = acked.clone();
     let writer = thread::spawn(move || {
         for k in 1..=total {
-            let script = format!("BEGIN; DELETE FROM a WHERE id = {}; DELETE FROM b WHERE id = {}; COMMIT;", k, k);
+            let script = format!(
+                "BEGIN; DELETE FROM a WHERE id = {}; DELETE FROM b WHERE id = {}; COMMIT;",
+                k, k
+            );
             match try_sql(addr, &script) {
                 Some((200, _)) => counter.store(k, Ordering::SeqCst),
                 _ => break,
@@ -325,14 +470,19 @@ fn large_value_delete_pairs_are_all_or_nothing_after_hard_kill() {
     let second = start(&dir);
     let a = rows(second.addr, "SELECT id FROM a ORDER BY id");
     let b = rows(second.addr, "SELECT id FROM b ORDER BY id");
-    assert_eq!(a.len(), b.len());    
+    assert_eq!(a.len(), b.len());
     assert!(a.len() <= total - confirmed && a.len() + 1 >= total - confirmed);
     for i in 0..a.len() {
         assert_eq!(a[i][0], b[i][0]);
         let id = a[i][0] as usize;
         assert!(id > confirmed);
         for table in ["a", "b"] {
-            let sql = format!("SELECT COUNT(*) FROM {} WHERE id = {} AND body = '{}'", table, id, big_body(id));
+            let sql = format!(
+                "SELECT COUNT(*) FROM {} WHERE id = {} AND body = '{}'",
+                table,
+                id,
+                big_body(id)
+            );
             assert_eq!(rows(second.addr, &sql)[0][0], 1.0);
         }
     }

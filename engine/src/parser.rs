@@ -1,7 +1,7 @@
+use crate::aggregate::{AggFunc, Aggregate, SelectItem};
 use crate::error::{Error, Result};
 use crate::lexer::{tokenize, Token};
 use crate::table::ColumnType;
-use crate::aggregate::{AggFunc, Aggregate, SelectItem};
 use crate::value::Value;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -45,32 +45,59 @@ pub enum Projection {
     Items(Vec<SelectItem>),
     All,
     Columns(Vec<String>),
-Distinct(Vec<String>),
+    Distinct(Vec<String>),
 }
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Statement {
-    CreateTable { name: String, columns: Vec<ColumnDef> },
-    DropTable { name: String },
-    Insert { table: String, columns: Option<Vec<String>>, rows: Vec<Vec<Expr>> },
+    CreateTable {
+        name: String,
+        columns: Vec<ColumnDef>,
+    },
+    DropTable {
+        name: String,
+    },
+    Insert {
+        table: String,
+        columns: Option<Vec<String>>,
+        rows: Vec<Vec<Expr>>,
+    },
     Select {
         table: String,
         projection: Projection,
         filter: Option<Expr>,
         group_by: Vec<String>,
-            having: Option<Vec<Vec<(Aggregate, BinOp, Value)>>>,
+        having: Option<Vec<Vec<(Aggregate, BinOp, Value)>>>,
         order_by: Vec<(String, bool)>,
-        limit: Option<usize>, offset: usize,
+        limit: Option<usize>,
+        offset: usize,
     },
-    Join { left: String, right: String, left_col: String, right_col: String, projection: Projection, filter: Option<Expr>, order_by: Vec<(String, bool)>, limit: Option<usize>, offset: usize },
-    Update { table: String, sets: Vec<(String, Expr)>, filter: Option<Expr> },
-    Delete { table: String, filter: Option<Expr> },
+    Join {
+        left: String,
+        right: String,
+        left_col: String,
+        right_col: String,
+        projection: Projection,
+        filter: Option<Expr>,
+        order_by: Vec<(String, bool)>,
+        limit: Option<usize>,
+        offset: usize,
+    },
+    Update {
+        table: String,
+        sets: Vec<(String, Expr)>,
+        filter: Option<Expr>,
+    },
+    Delete {
+        table: String,
+        filter: Option<Expr>,
+    },
 }
 
 const RESERVED: &[&str] = &[
-    "SELECT", "FROM", "WHERE", "INSERT", "INTO", "VALUES", "UPDATE", "SET", "DELETE", "CREATE", "DROP",
-    "TABLE", "PRIMARY", "KEY", "ORDER", "BY", "ASC", "DESC", "LIMIT", "AND", "OR", "NOT", "IS", "NULL",
-    "TRUE", "FALSE",
+    "SELECT", "FROM", "WHERE", "INSERT", "INTO", "VALUES", "UPDATE", "SET", "DELETE", "CREATE",
+    "DROP", "TABLE", "PRIMARY", "KEY", "ORDER", "BY", "ASC", "DESC", "LIMIT", "AND", "OR", "NOT",
+    "IS", "NULL", "TRUE", "FALSE",
 ];
 
 const MAX_DEPTH: usize = 64;
@@ -86,7 +113,11 @@ fn fail<T>(message: impl Into<String>) -> Result<T> {
 }
 
 pub fn parse(sql: &str) -> Result<Statement> {
-    let mut parser = Parser { tokens: tokenize(sql)?, pos: 0, depth: 0 };
+    let mut parser = Parser {
+        tokens: tokenize(sql)?,
+        pos: 0,
+        depth: 0,
+    };
     let statement = parser.statement()?;
     parser.eat_symbol(";");
     if parser.pos != parser.tokens.len() {
@@ -152,7 +183,9 @@ impl Parser {
             self.create_table()
         } else if self.eat_keyword("DROP") {
             self.expect_keyword("TABLE")?;
-            Ok(Statement::DropTable { name: self.identifier()? })
+            Ok(Statement::DropTable {
+                name: self.identifier()?,
+            })
         } else if self.eat_keyword("INSERT") {
             self.insert()
         } else if self.eat_keyword("SELECT") {
@@ -162,7 +195,10 @@ impl Parser {
         } else if self.eat_keyword("DELETE") {
             self.expect_keyword("FROM")?;
             let table = self.identifier()?;
-            Ok(Statement::Delete { table, filter: self.where_clause()? })
+            Ok(Statement::Delete {
+                table,
+                filter: self.where_clause()?,
+            })
         } else {
             fail("expected a statement")
         }
@@ -182,7 +218,11 @@ impl Parser {
             } else {
                 false
             };
-            columns.push(ColumnDef { name: column, ty, primary_key });
+            columns.push(ColumnDef {
+                name: column,
+                ty,
+                primary_key,
+            });
             if !self.eat_symbol(",") {
                 break;
             }
@@ -262,14 +302,21 @@ impl Parser {
         } else {
             Ok(Projection::Items(items))
         }
-    }    fn aggregate(&mut self) -> Result<Aggregate> {
+    }
+    fn aggregate(&mut self) -> Result<Aggregate> {
         let name = self.identifier()?;
         let mut func = match AggFunc::parse(&name) {
             Some(func) => func,
             None => return fail(format!("unknown function {name}")),
         };
         self.expect_symbol("(")?;
-let distinct = self.eat_keyword("DISTINCT"); if distinct { if func != AggFunc::Count { return fail("DISTINCT is only supported with COUNT"); } func = AggFunc::CountDistinct; }
+        let distinct = self.eat_keyword("DISTINCT");
+        if distinct {
+            if func != AggFunc::Count {
+                return fail("DISTINCT is only supported with COUNT");
+            }
+            func = AggFunc::CountDistinct;
+        }
         let column = if self.eat_symbol("*") {
             if func != AggFunc::Count {
                 return fail("only COUNT accepts *");
@@ -314,7 +361,11 @@ let distinct = self.eat_keyword("DISTINCT"); if distinct { if func != AggFunc::C
                 break;
             }
         }
-        Ok(Statement::Insert { table, columns, rows })
+        Ok(Statement::Insert {
+            table,
+            columns,
+            rows,
+        })
     }
 
     fn join_select(&mut self, left: String, projection: Projection) -> Result<Statement> {
@@ -324,23 +375,88 @@ let distinct = self.eat_keyword("DISTINCT"); if distinct { if func != AggFunc::C
         self.expect_symbol("=")?;
         let right_col = self.identifier()?;
         let filter = self.where_clause()?;
-let order_by = self.join_order_clause()?;
+        let order_by = self.join_order_clause()?;
         let limit = self.limit_clause()?;
-let offset = if self.eat_keyword("OFFSET") { match self.peek() { Some(Token::Int(n)) if *n >= 0 => { let n = *n as usize; self.pos += 1; n } _ => return fail("OFFSET needs a non-negative integer") } } else { 0 };
-        Ok(Statement::Join { left, right, left_col, right_col, projection, filter, order_by, limit, offset })
+        let offset = if self.eat_keyword("OFFSET") {
+            match self.peek() {
+                Some(Token::Int(n)) if *n >= 0 => {
+                    let n = *n as usize;
+                    self.pos += 1;
+                    n
+                }
+                _ => return fail("OFFSET needs a non-negative integer"),
+            }
+        } else {
+            0
+        };
+        Ok(Statement::Join {
+            left,
+            right,
+            left_col,
+            right_col,
+            projection,
+            filter,
+            order_by,
+            limit,
+            offset,
+        })
     }
-fn join_order_clause(&mut self) -> Result<Vec<(String, bool)>> { let mut order_by = Vec::new(); if self.eat_keyword("ORDER") { self.expect_keyword("BY")?; loop { let column = self.identifier()?; let desc = if self.eat_keyword("DESC") { true } else { self.eat_keyword("ASC"); false }; order_by.push((column, desc)); if !self.eat_symbol(",") { break; } } } Ok(order_by) }
-    fn limit_clause(&mut self) -> Result<Option<usize>> { if !self.eat_keyword("LIMIT") { return Ok(None); } match self.peek() { Some(Token::Int(n)) if *n >= 0 => { let n = *n as usize; self.pos += 1; Ok(Some(n)) } _ => fail("LIMIT needs a non-negative integer") } }
+    fn join_order_clause(&mut self) -> Result<Vec<(String, bool)>> {
+        let mut order_by = Vec::new();
+        if self.eat_keyword("ORDER") {
+            self.expect_keyword("BY")?;
+            loop {
+                let column = self.identifier()?;
+                let desc = if self.eat_keyword("DESC") {
+                    true
+                } else {
+                    self.eat_keyword("ASC");
+                    false
+                };
+                order_by.push((column, desc));
+                if !self.eat_symbol(",") {
+                    break;
+                }
+            }
+        }
+        Ok(order_by)
+    }
+    fn limit_clause(&mut self) -> Result<Option<usize>> {
+        if !self.eat_keyword("LIMIT") {
+            return Ok(None);
+        }
+        match self.peek() {
+            Some(Token::Int(n)) if *n >= 0 => {
+                let n = *n as usize;
+                self.pos += 1;
+                Ok(Some(n))
+            }
+            _ => fail("LIMIT needs a non-negative integer"),
+        }
+    }
     fn select(&mut self) -> Result<Statement> {
-let distinct = self.eat_keyword("DISTINCT");
+        let distinct = self.eat_keyword("DISTINCT");
         let projection = if self.eat_symbol("*") {
             Projection::All
         } else {
             self.select_items()?
-        };        self.expect_keyword("FROM")?;
-let projection = if distinct { match projection { Projection::Columns(names) => Projection::Distinct(names), Projection::All => return fail("SELECT DISTINCT * is not supported, list the columns"), _ => return fail("SELECT DISTINCT supports only plain column lists"), } } else { projection };
+        };
+        self.expect_keyword("FROM")?;
+        let projection = if distinct {
+            match projection {
+                Projection::Columns(names) => Projection::Distinct(names),
+                Projection::All => {
+                    return fail("SELECT DISTINCT * is not supported, list the columns")
+                }
+                _ => return fail("SELECT DISTINCT supports only plain column lists"),
+            }
+        } else {
+            projection
+        };
         let table = self.identifier()?;
-        if self.eat_keyword("JOIN") { return self.join_select(table, projection); }
+        if self.eat_keyword("JOIN") {
+            return self.join_select(table, projection);
+        }
         let filter = self.where_clause()?;
         let group_by = if self.eat_keyword("GROUP") {
             self.expect_keyword("BY")?;
@@ -348,23 +464,42 @@ let projection = if distinct { match projection { Projection::Columns(names) => 
         } else {
             Vec::new()
         };
-        let mut having = None;        
-if self.eat_keyword("HAVING") {
-            let grouped = !group_by.is_empty(); let mut groups = Vec::new(); loop { let mut conditions = vec![self.having_clause(grouped)?]; while self.eat_keyword("AND") { conditions.push(self.having_clause(grouped)?); } groups.push(conditions); if !self.eat_keyword("OR") { break; } } having = Some(groups); }
-        let mut order_by = Vec::new(); if self.eat_keyword("ORDER") {
+        let mut having = None;
+        if self.eat_keyword("HAVING") {
+            let grouped = !group_by.is_empty();
+            let mut groups = Vec::new();
+            loop {
+                let mut conditions = vec![self.having_clause(grouped)?];
+                while self.eat_keyword("AND") {
+                    conditions.push(self.having_clause(grouped)?);
+                }
+                groups.push(conditions);
+                if !self.eat_keyword("OR") {
+                    break;
+                }
+            }
+            having = Some(groups);
+        }
+        let mut order_by = Vec::new();
+        if self.eat_keyword("ORDER") {
             self.expect_keyword("BY")?;
-            loop { let column = if self.aggregate_ahead() {
-                self.aggregate()?.label()
-            } else {
-                self.identifier()?
-            };
-            let descending = if self.eat_keyword("DESC") {
-                true
-            } else {
-                self.eat_keyword("ASC");
-                false
-            };
-            order_by.push((column, descending)); if !self.eat_symbol(",") { break; } }
+            loop {
+                let column = if self.aggregate_ahead() {
+                    self.aggregate()?.label()
+                } else {
+                    self.identifier()?
+                };
+                let descending = if self.eat_keyword("DESC") {
+                    true
+                } else {
+                    self.eat_keyword("ASC");
+                    false
+                };
+                order_by.push((column, descending));
+                if !self.eat_symbol(",") {
+                    break;
+                }
+            }
         }
         let limit = if self.eat_keyword("LIMIT") {
             match self.peek() {
@@ -390,7 +525,16 @@ if self.eat_keyword("HAVING") {
         } else {
             0
         };
-        Ok(Statement::Select { table, projection, filter, group_by, having, order_by, limit, offset })
+        Ok(Statement::Select {
+            table,
+            projection,
+            filter,
+            group_by,
+            having,
+            order_by,
+            limit,
+            offset,
+        })
     }
     fn having_clause(&mut self, grouped: bool) -> Result<(Aggregate, BinOp, Value)> {
         if !grouped {
@@ -429,7 +573,11 @@ if self.eat_keyword("HAVING") {
                 break;
             }
         }
-        Ok(Statement::Update { table, sets, filter: self.where_clause()? })
+        Ok(Statement::Update {
+            table,
+            sets,
+            filter: self.where_clause()?,
+        })
     }
 
     fn where_clause(&mut self) -> Result<Option<Expr>> {
@@ -481,10 +629,56 @@ if self.eat_keyword("HAVING") {
 
     fn comparison(&mut self) -> Result<Expr> {
         let left = self.additive()?;
-let negated = self.eat_keyword("NOT");
-if self.eat_keyword("BETWEEN") { let low = self.additive()?; self.expect_keyword("AND")?; let high = self.additive()?; let range = Expr::Binary(BinOp::And, Box::new(Expr::Binary(BinOp::Ge, Box::new(left.clone()), Box::new(low))), Box::new(Expr::Binary(BinOp::Le, Box::new(left), Box::new(high)))); return Ok(if negated { Expr::Not(Box::new(range)) } else { range }); }
-if self.eat_keyword("IN") { self.expect_symbol("(")?; let mut members: Option<Expr> = None; let mut count = 0; loop { let item = self.additive()?; count += 1; if count > 256 { return fail("IN list has too many values"); } let eq = Expr::Binary(BinOp::Eq, Box::new(left.clone()), Box::new(item)); members = Some(match members { None => eq, Some(prev) => Expr::Binary(BinOp::Or, Box::new(prev), Box::new(eq)) }); if !self.eat_symbol(",") { break; } } self.expect_symbol(")")?; let set = members.unwrap(); return Ok(if negated { Expr::Not(Box::new(set)) } else { set }); }
-if negated { return fail("NOT must be followed by BETWEEN or IN"); }
+        let negated = self.eat_keyword("NOT");
+        if self.eat_keyword("BETWEEN") {
+            let low = self.additive()?;
+            self.expect_keyword("AND")?;
+            let high = self.additive()?;
+            let range = Expr::Binary(
+                BinOp::And,
+                Box::new(Expr::Binary(
+                    BinOp::Ge,
+                    Box::new(left.clone()),
+                    Box::new(low),
+                )),
+                Box::new(Expr::Binary(BinOp::Le, Box::new(left), Box::new(high))),
+            );
+            return Ok(if negated {
+                Expr::Not(Box::new(range))
+            } else {
+                range
+            });
+        }
+        if self.eat_keyword("IN") {
+            self.expect_symbol("(")?;
+            let mut members: Option<Expr> = None;
+            let mut count = 0;
+            loop {
+                let item = self.additive()?;
+                count += 1;
+                if count > 256 {
+                    return fail("IN list has too many values");
+                }
+                let eq = Expr::Binary(BinOp::Eq, Box::new(left.clone()), Box::new(item));
+                members = Some(match members {
+                    None => eq,
+                    Some(prev) => Expr::Binary(BinOp::Or, Box::new(prev), Box::new(eq)),
+                });
+                if !self.eat_symbol(",") {
+                    break;
+                }
+            }
+            self.expect_symbol(")")?;
+            let set = members.unwrap();
+            return Ok(if negated {
+                Expr::Not(Box::new(set))
+            } else {
+                set
+            });
+        }
+        if negated {
+            return fail("NOT must be followed by BETWEEN or IN");
+        }
         if self.eat_keyword("LIKE") {
             let pattern = self.additive()?;
             let op = if self.eat_keyword("ESCAPE") {
@@ -603,9 +797,21 @@ mod tests {
             Statement::CreateTable {
                 name: "t".into(),
                 columns: vec![
-                    ColumnDef { name: "id".into(), ty: ColumnType::Int, primary_key: true },
-                    ColumnDef { name: "name".into(), ty: ColumnType::Text, primary_key: false },
-                    ColumnDef { name: "ok".into(), ty: ColumnType::Bool, primary_key: false },
+                    ColumnDef {
+                        name: "id".into(),
+                        ty: ColumnType::Int,
+                        primary_key: true
+                    },
+                    ColumnDef {
+                        name: "name".into(),
+                        ty: ColumnType::Text,
+                        primary_key: false
+                    },
+                    ColumnDef {
+                        name: "ok".into(),
+                        ty: ColumnType::Bool,
+                        primary_key: false
+                    },
                 ],
             }
         );
@@ -615,7 +821,11 @@ mod tests {
     fn parses_insert_with_columns_and_many_rows() {
         let statement = parse("INSERT INTO t (id, name) VALUES (1, 'a'), (2, 'b')").unwrap();
         match statement {
-            Statement::Insert { table, columns, rows } => {
+            Statement::Insert {
+                table,
+                columns,
+                rows,
+            } => {
                 assert_eq!(table, "t");
                 assert_eq!(columns, Some(vec!["id".to_string(), "name".to_string()]));
                 assert_eq!(rows.len(), 2);
@@ -627,17 +837,19 @@ mod tests {
 
     #[test]
     fn parses_select_with_everything() {
-        let statement = parse("SELECT name FROM t WHERE id >= 2 ORDER BY name DESC LIMIT 5").unwrap();
+        let statement =
+            parse("SELECT name FROM t WHERE id >= 2 ORDER BY name DESC LIMIT 5").unwrap();
         assert_eq!(
             statement,
             Statement::Select {
                 table: "t".into(),
                 projection: Projection::Columns(vec!["name".into()]),
                 filter: Some(Expr::Binary(BinOp::Ge, col("id"), int(2))),
-            group_by: Vec::new(),
-having: None,
-            order_by: vec![("name".into(), true)],
-                limit: Some(5), offset: 0,
+                group_by: Vec::new(),
+                having: None,
+                order_by: vec![("name".into(), true)],
+                limit: Some(5),
+                offset: 0,
             }
         );
     }
@@ -646,7 +858,9 @@ having: None,
     fn operator_precedence() {
         let statement = parse("DELETE FROM t WHERE a = 1 OR b = 2 AND NOT c IS NULL").unwrap();
         let filter = match statement {
-            Statement::Delete { filter: Some(f), .. } => f,
+            Statement::Delete {
+                filter: Some(f), ..
+            } => f,
             other => panic!("unexpected {other:?}"),
         };
         match filter {
@@ -662,8 +876,18 @@ having: None,
         match arithmetic {
             Statement::Update { sets, filter, .. } => {
                 let two_times_three = Expr::Binary(BinOp::Mul, int(2), int(3));
-                assert_eq!(sets[0].1, Expr::Binary(BinOp::Add, int(1), Box::new(two_times_three)));
-                assert_eq!(filter, Some(Expr::Binary(BinOp::Eq, col("b"), Box::new(Expr::Neg(int(4))))));
+                assert_eq!(
+                    sets[0].1,
+                    Expr::Binary(BinOp::Add, int(1), Box::new(two_times_three))
+                );
+                assert_eq!(
+                    filter,
+                    Some(Expr::Binary(
+                        BinOp::Eq,
+                        col("b"),
+                        Box::new(Expr::Neg(int(4)))
+                    ))
+                );
             }
             other => panic!("unexpected {other:?}"),
         }
@@ -698,7 +922,11 @@ having: None,
 
     #[test]
     fn deep_nesting_is_rejected_without_overflow() {
-        let sql = format!("SELECT * FROM t WHERE {}1{}", "(".repeat(5000), ")".repeat(5000));
+        let sql = format!(
+            "SELECT * FROM t WHERE {}1{}",
+            "(".repeat(5000),
+            ")".repeat(5000)
+        );
         assert!(parse(&sql).is_err());
         let nots = format!("SELECT * FROM t WHERE {}a", "NOT ".repeat(5000));
         assert!(parse(&nots).is_err());
@@ -714,7 +942,11 @@ pub enum ScriptItem {
 }
 
 pub fn parse_script(sql: &str) -> Result<Vec<ScriptItem>> {
-    let mut parser = Parser { tokens: tokenize(sql)?, pos: 0, depth: 0 };
+    let mut parser = Parser {
+        tokens: tokenize(sql)?,
+        pos: 0,
+        depth: 0,
+    };
     let mut items = Vec::new();
     loop {
         while parser.eat_symbol(";") {}

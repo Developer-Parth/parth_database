@@ -27,7 +27,10 @@ fn ints(result: &QueryResult, column: usize) -> Vec<i64> {
 fn seeded(tag: &str) -> (Database, PathBuf) {
     let dir = temp_dir(tag);
     let db = Database::open(&dir).unwrap();
-    q(&db, "CREATE TABLE users (id INT PRIMARY KEY, name TEXT, age INT, score REAL)");
+    q(
+        &db,
+        "CREATE TABLE users (id INT PRIMARY KEY, name TEXT, age INT, score REAL)",
+    );
     q(
         &db,
         "INSERT INTO users VALUES (3, 'cara', 41, 7.5), (1, 'alan', 30, NULL), (2, 'bea', NULL, 9.0), (4, 'dev', 30, 1.5)",
@@ -39,17 +42,43 @@ fn seeded(tag: &str) -> (Database, PathBuf) {
 fn select_orders_filters_and_limits() {
     let (db, dir) = seeded("select");
     assert_eq!(ints(&q(&db, "SELECT id FROM users"), 0), vec![1, 2, 3, 4]);
-    assert_eq!(ints(&q(&db, "SELECT id FROM users ORDER BY age DESC"), 0), vec![3, 1, 4, 2]);
-    assert_eq!(ints(&q(&db, "SELECT id FROM users ORDER BY age ASC"), 0), vec![2, 1, 4, 3]);
-    assert_eq!(ints(&q(&db, "SELECT id FROM users WHERE age = 30"), 0), vec![1, 4]);
-    assert_eq!(ints(&q(&db, "SELECT id FROM users WHERE age > 30 OR score > 8"), 0), vec![2, 3]);
-    assert_eq!(ints(&q(&db, "SELECT id FROM users ORDER BY id DESC LIMIT 2"), 0), vec![4, 3]);
-    assert_eq!(ints(&q(&db, "SELECT id FROM users WHERE id * 2 + 1 >= 5"), 0), vec![2, 3, 4]);
+    assert_eq!(
+        ints(&q(&db, "SELECT id FROM users ORDER BY age DESC"), 0),
+        vec![3, 1, 4, 2]
+    );
+    assert_eq!(
+        ints(&q(&db, "SELECT id FROM users ORDER BY age ASC"), 0),
+        vec![2, 1, 4, 3]
+    );
+    assert_eq!(
+        ints(&q(&db, "SELECT id FROM users WHERE age = 30"), 0),
+        vec![1, 4]
+    );
+    assert_eq!(
+        ints(
+            &q(&db, "SELECT id FROM users WHERE age > 30 OR score > 8"),
+            0
+        ),
+        vec![2, 3]
+    );
+    assert_eq!(
+        ints(&q(&db, "SELECT id FROM users ORDER BY id DESC LIMIT 2"), 0),
+        vec![4, 3]
+    );
+    assert_eq!(
+        ints(&q(&db, "SELECT id FROM users WHERE id * 2 + 1 >= 5"), 0),
+        vec![2, 3, 4]
+    );
     let all = q(&db, "SELECT * FROM users WHERE id = 3");
     assert_eq!(all.columns, vec!["id", "name", "age", "score"]);
     assert_eq!(
         all.rows,
-        vec![vec![Value::Int(3), Value::Text("cara".into()), Value::Int(41), Value::Real(7.5)]]
+        vec![vec![
+            Value::Int(3),
+            Value::Text("cara".into()),
+            Value::Int(41),
+            Value::Real(7.5)
+        ]]
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -57,20 +86,51 @@ fn select_orders_filters_and_limits() {
 #[test]
 fn null_follows_three_valued_logic() {
     let (db, dir) = seeded("null");
-    assert!(q(&db, "SELECT id FROM users WHERE age = NULL").rows.is_empty());
-    assert_eq!(ints(&q(&db, "SELECT id FROM users WHERE age IS NULL"), 0), vec![2]);
-    assert_eq!(ints(&q(&db, "SELECT id FROM users WHERE age IS NOT NULL"), 0), vec![1, 3, 4]);
-    assert_eq!(ints(&q(&db, "SELECT id FROM users WHERE age = 30 OR score > 8"), 0), vec![1, 2, 4]);
-    assert_eq!(ints(&q(&db, "SELECT id FROM users WHERE NOT age = 30"), 0), vec![3]);
-    assert!(q(&db, "SELECT id FROM users WHERE age + 1 > 0 AND score IS NULL").rows.len() == 1);
+    assert!(q(&db, "SELECT id FROM users WHERE age = NULL")
+        .rows
+        .is_empty());
+    assert_eq!(
+        ints(&q(&db, "SELECT id FROM users WHERE age IS NULL"), 0),
+        vec![2]
+    );
+    assert_eq!(
+        ints(&q(&db, "SELECT id FROM users WHERE age IS NOT NULL"), 0),
+        vec![1, 3, 4]
+    );
+    assert_eq!(
+        ints(
+            &q(&db, "SELECT id FROM users WHERE age = 30 OR score > 8"),
+            0
+        ),
+        vec![1, 2, 4]
+    );
+    assert_eq!(
+        ints(&q(&db, "SELECT id FROM users WHERE NOT age = 30"), 0),
+        vec![3]
+    );
+    assert!(
+        q(
+            &db,
+            "SELECT id FROM users WHERE age + 1 > 0 AND score IS NULL"
+        )
+        .rows
+        .len()
+            == 1
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]
 fn update_and_delete_report_counts() {
     let (db, dir) = seeded("mutate");
-    assert_eq!(q(&db, "UPDATE users SET age = age + 1 WHERE age = 30").affected, 2);
-    assert_eq!(ints(&q(&db, "SELECT age FROM users WHERE id = 4"), 0), vec![31]);
+    assert_eq!(
+        q(&db, "UPDATE users SET age = age + 1 WHERE age = 30").affected,
+        2
+    );
+    assert_eq!(
+        ints(&q(&db, "SELECT age FROM users WHERE id = 4"), 0),
+        vec![31]
+    );
     assert_eq!(q(&db, "UPDATE users SET id = 10 WHERE id = 1").affected, 1);
     assert_eq!(ints(&q(&db, "SELECT id FROM users"), 0), vec![2, 3, 4, 10]);
     assert_eq!(q(&db, "DELETE FROM users WHERE age IS NULL").affected, 1);
@@ -85,22 +145,45 @@ fn insert_with_column_list_fills_nulls() {
     let (db, dir) = seeded("cols");
     q(&db, "INSERT INTO users (name, id) VALUES ('eve', 5)");
     let row = q(&db, "SELECT * FROM users WHERE id = 5").rows.remove(0);
-    assert_eq!(row, vec![Value::Int(5), Value::Text("eve".into()), Value::Null, Value::Null]);
+    assert_eq!(
+        row,
+        vec![
+            Value::Int(5),
+            Value::Text("eve".into()),
+            Value::Null,
+            Value::Null
+        ]
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]
 fn multi_row_statements_are_atomic() {
     let (db, dir) = seeded("atomic");
-    assert!(execute(&db, "INSERT INTO users VALUES (20, 'x', 1, 1.0), (21, 'y', 2, 2.0), (20, 'z', 3, 3.0)").is_err());
-    assert!(execute(&db, "INSERT INTO users VALUES (30, 'x', 1, 1.0), (1, 'dup', 2, 2.0)").is_err());
-    assert!(execute(&db, "INSERT INTO users VALUES (31, 'x', 1, 1.0), (32, 5, 2, 2.0)").is_err());
+    assert!(execute(
+        &db,
+        "INSERT INTO users VALUES (20, 'x', 1, 1.0), (21, 'y', 2, 2.0), (20, 'z', 3, 3.0)"
+    )
+    .is_err());
+    assert!(execute(
+        &db,
+        "INSERT INTO users VALUES (30, 'x', 1, 1.0), (1, 'dup', 2, 2.0)"
+    )
+    .is_err());
+    assert!(execute(
+        &db,
+        "INSERT INTO users VALUES (31, 'x', 1, 1.0), (32, 5, 2, 2.0)"
+    )
+    .is_err());
     assert_eq!(ints(&q(&db, "SELECT id FROM users"), 0), vec![1, 2, 3, 4]);
     assert!(execute(&db, "UPDATE users SET id = 1").is_err());
     assert!(execute(&db, "UPDATE users SET id = 2 WHERE id = 3").is_err());
     assert!(execute(&db, "UPDATE users SET age = age / 0").is_err());
     assert_eq!(ints(&q(&db, "SELECT id FROM users"), 0), vec![1, 2, 3, 4]);
-    assert_eq!(q(&db, "UPDATE users SET id = id + 1 WHERE id <= 4").affected, 4);
+    assert_eq!(
+        q(&db, "UPDATE users SET id = id + 1 WHERE id <= 4").affected,
+        4
+    );
     assert_eq!(ints(&q(&db, "SELECT id FROM users"), 0), vec![2, 3, 4, 5]);
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -165,7 +248,10 @@ fn text_keys_and_drop_table() {
     let dir = temp_dir("text");
     let db = Database::open(&dir).unwrap();
     q(&db, "CREATE TABLE tags (label TEXT PRIMARY KEY, uses INT)");
-    q(&db, "INSERT INTO tags VALUES ('rust', 3), ('db', 5), ('sql', 1)");
+    q(
+        &db,
+        "INSERT INTO tags VALUES ('rust', 3), ('db', 5), ('sql', 1)",
+    );
     let labels: Vec<String> = q(&db, "SELECT label FROM tags")
         .rows
         .into_iter()
@@ -198,22 +284,67 @@ fn sql_data_survives_reopen() {
 #[test]
 fn offset_pages_through_ordered_rows() {
     let (db, dir) = seeded("offset");
-    assert_eq!(ints(&q(&db, "SELECT id FROM users ORDER BY id LIMIT 2 OFFSET 1"), 0), vec![2, 3]);
-    assert_eq!(ints(&q(&db, "SELECT id FROM users ORDER BY id LIMIT 2 OFFSET 3"), 0), vec![4]);
-    assert_eq!(ints(&q(&db, "SELECT id FROM users ORDER BY id DESC LIMIT 2 OFFSET 2"), 0), vec![2, 1]);
-    assert_eq!(ints(&q(&db, "SELECT id FROM users ORDER BY id OFFSET 2"), 0), vec![3, 4]);
-    assert_eq!(ints(&q(&db, "SELECT id FROM users ORDER BY id LIMIT 10 OFFSET 0"), 0), vec![1, 2, 3, 4]);
-    assert!(q(&db, "SELECT id FROM users ORDER BY id LIMIT 2 OFFSET 10").rows.is_empty());
-    assert!(q(&db, "SELECT id FROM users LIMIT 0 OFFSET 1").rows.is_empty());
+    assert_eq!(
+        ints(
+            &q(&db, "SELECT id FROM users ORDER BY id LIMIT 2 OFFSET 1"),
+            0
+        ),
+        vec![2, 3]
+    );
+    assert_eq!(
+        ints(
+            &q(&db, "SELECT id FROM users ORDER BY id LIMIT 2 OFFSET 3"),
+            0
+        ),
+        vec![4]
+    );
+    assert_eq!(
+        ints(
+            &q(
+                &db,
+                "SELECT id FROM users ORDER BY id DESC LIMIT 2 OFFSET 2"
+            ),
+            0
+        ),
+        vec![2, 1]
+    );
+    assert_eq!(
+        ints(&q(&db, "SELECT id FROM users ORDER BY id OFFSET 2"), 0),
+        vec![3, 4]
+    );
+    assert_eq!(
+        ints(
+            &q(&db, "SELECT id FROM users ORDER BY id LIMIT 10 OFFSET 0"),
+            0
+        ),
+        vec![1, 2, 3, 4]
+    );
+    assert!(q(&db, "SELECT id FROM users ORDER BY id LIMIT 2 OFFSET 10")
+        .rows
+        .is_empty());
+    assert!(q(&db, "SELECT id FROM users LIMIT 0 OFFSET 1")
+        .rows
+        .is_empty());
     let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]
 fn offset_applies_to_groups_and_aggregates() {
     let (db, dir) = seeded("offset_groups");
-    assert_eq!(ints(&q(&db, "SELECT age FROM users WHERE age > 0 GROUP BY age ORDER BY age LIMIT 1 OFFSET 1"), 0), vec![41]);
+    assert_eq!(
+        ints(
+            &q(
+                &db,
+                "SELECT age FROM users WHERE age > 0 GROUP BY age ORDER BY age LIMIT 1 OFFSET 1"
+            ),
+            0
+        ),
+        vec![41]
+    );
     assert_eq!(q(&db, "SELECT COUNT(*) FROM users OFFSET 0").rows.len(), 1);
-    assert!(q(&db, "SELECT COUNT(*) FROM users OFFSET 1").rows.is_empty());
+    assert!(q(&db, "SELECT COUNT(*) FROM users OFFSET 1")
+        .rows
+        .is_empty());
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -231,7 +362,9 @@ fn mixed_case_keywords_and_odd_whitespace_parse() {
     let (db, dir) = seeded("lexer_ws");
     let plain = q(&db, "SELECT id FROM users WHERE id = 1").rows.len();
     assert!(plain >= 1);
-    let spaced = q(&db, "select\tid\r\nFrom   users\n\twHeRe id = 1 ;").rows.len();
+    let spaced = q(&db, "select\tid\r\nFrom   users\n\twHeRe id = 1 ;")
+        .rows
+        .len();
     assert_eq!(spaced, plain);
     let _ = std::fs::remove_dir_all(&dir);
 }

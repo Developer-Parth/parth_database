@@ -5,9 +5,21 @@ fn seeded(tag: &str) -> Database {
     let _ = std::fs::remove_dir_all(&dir);
     let db = Database::open(&dir).unwrap();
     execute(&db, "CREATE TABLE users (id INT PRIMARY KEY, name TEXT)").unwrap();
-    execute(&db, "CREATE TABLE orders (id INT PRIMARY KEY, user_id INT, item TEXT)").unwrap();
-    execute(&db, "INSERT INTO users VALUES (1, 'ann'), (2, 'bob'), (3, 'cy')").unwrap();
-    execute(&db, "INSERT INTO orders VALUES (10, 1, 'pen'), (11, 1, 'ink'), (12, 2, 'cap'), (13, 9, 'lost')").unwrap();
+    execute(
+        &db,
+        "CREATE TABLE orders (id INT PRIMARY KEY, user_id INT, item TEXT)",
+    )
+    .unwrap();
+    execute(
+        &db,
+        "INSERT INTO users VALUES (1, 'ann'), (2, 'bob'), (3, 'cy')",
+    )
+    .unwrap();
+    execute(
+        &db,
+        "INSERT INTO orders VALUES (10, 1, 'pen'), (11, 1, 'ink'), (12, 2, 'cap'), (13, 9, 'lost')",
+    )
+    .unwrap();
     db
 }
 

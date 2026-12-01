@@ -1,4 +1,4 @@
-﻿use parth_db::{Batch, DiskStore};
+use parth_db::{Batch, DiskStore};
 use std::path::PathBuf;
 
 fn temp_dir(tag: &str) -> PathBuf {
@@ -9,19 +9,21 @@ fn temp_dir(tag: &str) -> PathBuf {
 }
 
 fn blob(len: usize, seed: u8) -> Vec<u8> {
-    (0..len).map(|i| (i as u8).wrapping_mul(31).wrapping_add(seed)).collect()
+    (0..len)
+        .map(|i| (i as u8).wrapping_mul(31).wrapping_add(seed))
+        .collect()
 }
-
 
 #[test]
 fn values_of_many_sizes_round_trip_and_survive_reopen() {
     let dir = temp_dir("sizes");
     let sizes = [1usize, 400, 999, 1000, 1001, 4096, 5000, 70000, 200000];
     {
-
         let store = DiskStore::open(&dir).unwrap();
         for (i, size) in sizes.iter().enumerate() {
-            store.put(format!("k{i}").into_bytes(), blob(*size, i as u8)).unwrap();
+            store
+                .put(format!("k{i}").into_bytes(), blob(*size, i as u8))
+                .unwrap();
         }
     }
     let store = DiskStore::open(&dir).unwrap();
@@ -69,7 +71,6 @@ fn scans_and_len_hide_chunk_keys() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-
 #[test]
 fn batch_with_large_values_is_applied_as_one_unit() {
     let dir = temp_dir("batch");
@@ -82,7 +83,6 @@ fn batch_with_large_values_is_applied_as_one_unit() {
         batch.delete(b"old".to_vec());
         batch.put(b"small".to_vec(), blob(12, 7));
         store.write(batch).unwrap();
-
     }
     let store = DiskStore::open(&dir).unwrap();
     assert_eq!(store.get(b"old").unwrap(), None);
@@ -96,7 +96,6 @@ fn batch_with_large_values_is_applied_as_one_unit() {
 
 #[test]
 fn limits_and_reserved_names_are_enforced() {
-
     let dir = temp_dir("limits");
     let store = DiskStore::open(&dir).unwrap();
     store.put(b"max".to_vec(), blob(1 << 20, 8)).unwrap();
@@ -110,4 +109,3 @@ fn limits_and_reserved_names_are_enforced() {
     assert_eq!(store.get(b"over").unwrap(), None);
     let _ = std::fs::remove_dir_all(&dir);
 }
-

@@ -23,7 +23,13 @@ pub fn tokenize(input: &str) -> Result<Vec<Token>> {
             i += 1;
         } else if c.is_ascii_alphabetic() || c == '_' {
             let start = i;
-            while i < chars.len() && (chars[i].is_ascii_alphanumeric() || chars[i] == '_' || (chars[i] == '.' && i + 1 < chars.len() && chars[i + 1].is_ascii_alphabetic())) {
+            while i < chars.len()
+                && (chars[i].is_ascii_alphanumeric()
+                    || chars[i] == '_'
+                    || (chars[i] == '.'
+                        && i + 1 < chars.len()
+                        && chars[i + 1].is_ascii_alphabetic()))
+            {
                 i += 1;
             }
             tokens.push(Token::Word(chars[start..i].iter().collect()));
@@ -36,10 +42,14 @@ pub fn tokenize(input: &str) -> Result<Vec<Token>> {
             }
             let text: String = chars[start..i].iter().collect();
             if real {
-                let n = text.parse::<f64>().map_err(|_| syntax(format!("bad number: {text}")))?;
+                let n = text
+                    .parse::<f64>()
+                    .map_err(|_| syntax(format!("bad number: {text}")))?;
                 tokens.push(Token::Real(n));
             } else {
-                let n = text.parse::<i64>().map_err(|_| syntax(format!("number out of range: {text}")))?;
+                let n = text
+                    .parse::<i64>()
+                    .map_err(|_| syntax(format!("number out of range: {text}")))?;
                 tokens.push(Token::Int(n));
             }
         } else if c == '\'' {
@@ -119,7 +129,10 @@ mod tests {
 
     #[test]
     fn strings_support_escaped_quotes() {
-        assert_eq!(tokenize("'it''s'").unwrap(), vec![Token::Text("it's".into())]);
+        assert_eq!(
+            tokenize("'it''s'").unwrap(),
+            vec![Token::Text("it's".into())]
+        );
         assert_eq!(tokenize("''").unwrap(), vec![Token::Text(String::new())]);
     }
 

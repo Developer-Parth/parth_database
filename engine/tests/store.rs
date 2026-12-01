@@ -10,7 +10,10 @@ fn tmpdir(name: &str) -> PathBuf {
 }
 
 fn opts() -> Options {
-    Options { sync: SyncMode::Always, checkpoint_bytes: 0 }
+    Options {
+        sync: SyncMode::Always,
+        checkpoint_bytes: 0,
+    }
 }
 
 #[test]
@@ -93,7 +96,11 @@ fn crash_between_snapshot_rename_and_wal_reset_is_safe() {
     fs::write(d.join("wal.log"), &saved_wal).unwrap();
     let s = Store::open(&d, opts()).unwrap();
     assert_eq!(s.len(), 2);
-    assert_eq!(s.stats().recovered_batches, 0, "records already in the snapshot are skipped");
+    assert_eq!(
+        s.stats().recovered_batches,
+        0,
+        "records already in the snapshot are skipped"
+    );
     s.put("c", "3").unwrap();
     drop(s);
     let s = Store::open(&d, opts()).unwrap();
@@ -155,7 +162,10 @@ fn range_and_prefix_scans_are_ordered() {
         s.put(k, k).unwrap();
     }
     let users = s.scan_prefix(b"user:", 100);
-    let keys: Vec<_> = users.iter().map(|(k, _)| String::from_utf8(k.clone()).unwrap()).collect();
+    let keys: Vec<_> = users
+        .iter()
+        .map(|(k, _)| String::from_utf8(k.clone()).unwrap())
+        .collect();
     assert_eq!(keys, ["user:1", "user:2", "user:3"]);
     assert_eq!(s.scan_prefix(b"user:", 2).len(), 2);
     let r = s.range(Some(b"order:"), Some(b"user:2"), 100);
@@ -170,7 +180,10 @@ fn rejects_empty_and_oversized_keys() {
     let d = tmpdir("limits");
     let s = Store::open(&d, opts()).unwrap();
     assert!(matches!(s.put("", "x"), Err(Error::InvalidInput(_))));
-    assert!(matches!(s.put(vec![b'k'; 70_000], "x"), Err(Error::InvalidInput(_))));
+    assert!(matches!(
+        s.put(vec![b'k'; 70_000], "x"),
+        Err(Error::InvalidInput(_))
+    ));
     assert_eq!(s.len(), 0);
     drop(s);
     let _ = fs::remove_dir_all(&d);
@@ -179,7 +192,10 @@ fn rejects_empty_and_oversized_keys() {
 #[test]
 fn auto_checkpoint_keeps_wal_bounded() {
     let d = tmpdir("auto");
-    let o = Options { sync: SyncMode::Never, checkpoint_bytes: 4096 };
+    let o = Options {
+        sync: SyncMode::Never,
+        checkpoint_bytes: 4096,
+    };
     {
         let s = Store::open(&d, o.clone()).unwrap();
         for i in 0..500 {
@@ -196,7 +212,10 @@ fn auto_checkpoint_keeps_wal_bounded() {
 #[test]
 fn concurrent_writers_do_not_lose_updates() {
     let d = tmpdir("conc");
-    let o = Options { sync: SyncMode::Never, checkpoint_bytes: 0 };
+    let o = Options {
+        sync: SyncMode::Never,
+        checkpoint_bytes: 0,
+    };
     let s = Store::open(&d, o.clone()).unwrap();
     let mut hs = Vec::new();
     for t in 0..4 {

@@ -9,7 +9,9 @@ fn temp_dir(tag: &str) -> PathBuf {
 }
 
 fn blob(len: usize) -> Vec<u8> {
-    (0..len).map(|i| (i as u8).wrapping_mul(7).wrapping_add(3)).collect()
+    (0..len)
+        .map(|i| (i as u8).wrapping_mul(7).wrapping_add(3))
+        .collect()
 }
 
 fn seed(dir: &PathBuf) {
@@ -20,7 +22,9 @@ fn seed(dir: &PathBuf) {
 
 fn raw_chunks(dir: &PathBuf) -> (BTree, Vec<(Vec<u8>, Vec<u8>)>) {
     let mut tree = BTree::open(dir.join("data.pdb")).unwrap();
-    let rows = tree.range(Some(&[0u8, b'O']), Some(&[0u8, b'P']), 100).unwrap();
+    let rows = tree
+        .range(Some(&[0u8, b'O']), Some(&[0u8, b'P']), 100)
+        .unwrap();
     (tree, rows)
 }
 
