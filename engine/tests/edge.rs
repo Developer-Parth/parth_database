@@ -551,3 +551,9 @@ fn count_star_on_empty_table_is_zero() { let dir = temp_dir("countempty"); let d
 
 #[test]
 fn limit_one_returns_lowest_key_first() { let dir = temp_dir("limitone"); let db = Database::open(&dir).unwrap(); q(&db, "CREATE TABLE t (id INT PRIMARY KEY, n INT)"); q(&db, "INSERT INTO t VALUES (3, 30), (1, 10), (2, 20)"); let r = q(&db, "SELECT id FROM t ORDER BY id LIMIT 1"); assert_eq!(r.rows.len(), 1); assert_eq!(r.rows[0][0], Value::Int(1)); let _ = std::fs::remove_dir_all(&dir); }
+
+#[test]
+fn update_changes_value_in_place() { let dir = temp_dir("updinplace"); let db = Database::open(&dir).unwrap(); q(&db, "CREATE TABLE t (id INT PRIMARY KEY, n INT)"); q(&db, "INSERT INTO t VALUES (1, 10)"); q(&db, "UPDATE t SET n = 20 WHERE id = 1"); let r = q(&db, "SELECT n FROM t WHERE id = 1"); assert_eq!(r.rows.len(), 1); assert_eq!(r.rows[0][0], Value::Int(20)); let _ = std::fs::remove_dir_all(&dir); }
+
+#[test]
+fn delete_all_rows_leaves_empty_select() { let dir = temp_dir("delall"); let db = Database::open(&dir).unwrap(); q(&db, "CREATE TABLE t (id INT PRIMARY KEY, n INT)"); q(&db, "INSERT INTO t VALUES (1, 10)"); q(&db, "INSERT INTO t VALUES (2, 20)"); q(&db, "DELETE FROM t WHERE id = 1"); q(&db, "DELETE FROM t WHERE id = 2"); assert!(q(&db, "SELECT n FROM t").rows.is_empty()); let _ = std::fs::remove_dir_all(&dir); }
