@@ -569,3 +569,15 @@ fn count_star_drops_after_delete() { let dir = temp_dir("cntdel"); let db = Data
 
 #[test]
 fn where_equals_on_non_key_finds_single_row() { let dir = temp_dir("wheneq"); let db = Database::open(&dir).unwrap(); q(&db, "CREATE TABLE t (id INT PRIMARY KEY, n INT)"); q(&db, "INSERT INTO t VALUES (1, 10)"); q(&db, "INSERT INTO t VALUES (2, 20)"); let r = q(&db, "SELECT id FROM t WHERE n = 20"); assert_eq!(r.rows.len(), 1); assert_eq!(r.rows[0][0], Value::Int(2)); let _ = std::fs::remove_dir_all(&dir); }
+
+#[test]
+fn update_missing_key_changes_nothing() { let dir = temp_dir("updmiss"); let db = Database::open(&dir).unwrap(); q(&db, "CREATE TABLE t (id INT PRIMARY KEY, n INT)"); q(&db, "INSERT INTO t VALUES (1, 10)"); q(&db, "UPDATE t SET n = 99 WHERE id = 5"); let r = q(&db, "SELECT n FROM t WHERE id = 1"); assert_eq!(r.rows[0][0], Value::Int(10)); let _ = std::fs::remove_dir_all(&dir); }
+
+#[test]
+fn two_tables_do_not_share_rows() { let dir = temp_dir("twotab"); let db = Database::open(&dir).unwrap(); q(&db, "CREATE TABLE a (id INT PRIMARY KEY, n INT)"); q(&db, "CREATE TABLE b (id INT PRIMARY KEY, n INT)"); q(&db, "INSERT INTO a VALUES (1, 10)"); assert!(q(&db, "SELECT n FROM b").rows.is_empty()); assert_eq!(q(&db, "SELECT n FROM a").rows.len(), 1); let _ = std::fs::remove_dir_all(&dir); }
+
+#[test]
+fn sum_on_empty_table_does_not_panic() { let dir = temp_dir("sumempty"); let db = Database::open(&dir).unwrap(); q(&db, "CREATE TABLE t (id INT PRIMARY KEY, n INT)"); let _ = execute(&db, "SELECT SUM(n) FROM t"); let _ = std::fs::remove_dir_all(&dir); }
+
+#[test]
+fn where_less_than_filters_rows() { let dir = temp_dir("wherelt"); let db = Database::open(&dir).unwrap(); q(&db, "CREATE TABLE t (id INT PRIMARY KEY, n INT)"); q(&db, "INSERT INTO t VALUES (1, 10)"); q(&db, "INSERT INTO t VALUES (2, 20)"); q(&db, "INSERT INTO t VALUES (3, 30)"); let r = q(&db, "SELECT id FROM t WHERE n < 25"); assert_eq!(r.rows.len(), 2); assert_eq!(r.rows[1][0], Value::Int(2)); let _ = std::fs::remove_dir_all(&dir); }
