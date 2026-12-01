@@ -4,27 +4,68 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>parth_db in-browser SQL</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600&family=Fraunces:opsz,wght@9..144,500;9..144,600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
-body { margin: 0; padding: 32px; background: #0f172a; color: #e2e8f0; font-family: system-ui, sans-serif; }
-main { max-width: 860px; margin: 0 auto; }
-h1 { font-size: 22px; margin: 0 0 4px; }
-p.note { margin: 0 0 16px; color: #94a3b8; font-size: 14px; }
-textarea { width: 100%; box-sizing: border-box; background: #1e293b; color: #e2e8f0; border: 1px solid #334155; border-radius: 6px; padding: 12px; font: 14px ui-monospace, Consolas, monospace; }
-button { background: #3b82f6; color: #fff; border: 0; border-radius: 6px; padding: 8px 18px; font-size: 14px; cursor: pointer; }
-button#reset { background: #334155; }
-pre { background: #1e293b; border: 1px solid #334155; border-radius: 6px; padding: 12px; max-height: 360px; overflow: auto; font: 13px ui-monospace, Consolas, monospace; }
+:root {
+--paper: #F7F4ED;
+--ink: #16130F;
+--muted: #6B6357;--line: #D8D1C0;
+--accent: #1F7A4D;
+--accent-ink: #1B6B43;
+--accent-on-dark: #5FD08F;
+--codebg: #1D1912;
+--codefg: #EDE6D6;
+--serif: "Fraunces", Georgia, serif;--mono: "IBM Plex Mono", ui-monospace, monospace;
+--sans: "Archivo", system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 400 16px/1.65 var(--sans); -webkit-font-smoothing: antialiased; }
+.wrap { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+a { color: var(--accent-ink); text-decoration: none; }a:hover { text-decoration: underline; }
+nav { position: sticky; top: 0; z-index: 10; background: rgba(247, 244, 237, 0.92); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+nav .wrap { display: flex; align-items: center; justify-content: space-between; height: 56px; }
+.brand { font: 500 14px var(--mono); color: var(--ink); letter-spacing: 0.02em; }
+.brand:hover { text-decoration: none; color: var(--accent); }
+nav .links { display: flex; gap: 26px; }
+nav .links a { font: 500 12px var(--mono); text-transform: uppercase; letter-spacing: 0.14em; color: var(--muted); }nav .links a:hover { color: var(--accent); text-decoration: none; }
+nav .links a i { font-style: normal; color: var(--accent); margin-right: 5px; }
+main { max-width: 860px; margin: 0 auto; padding: 64px 24px 80px; }
+.eyebrow { font: 500 12px var(--mono); text-transform: uppercase; letter-spacing: 0.2em; color: var(--accent); margin: 0 0 18px; }
+h1 { font: 600 44px/1.08 var(--serif); letter-spacing: -0.015em; margin: 0 0 12px; }
+p.note { margin: 0 0 28px; color: var(--muted); font-size: 15px; max-width: 60ch; }
+textarea { width: 100%; background: var(--codebg); color: var(--codefg); border: 1px solid var(--ink); border-radius: 0; padding: 16px 18px; font: 400 13px/1.7 var(--mono); resize: vertical; }textarea:focus { outline: none; border-color: var(--accent); }
+.actions { display: flex; gap: 12px; margin: 18px 0 26px; }
+button { font: 500 13px var(--mono); text-transform: uppercase; letter-spacing: 0.1em; padding: 12px 22px; background: var(--ink); color: var(--paper); border: 1px solid var(--ink); border-radius: 0; cursor: pointer; }
+button:hover { background: var(--accent); border-color: var(--accent); color: #fff; }
+button#reset { background: transparent; color: var(--ink); }
+button#reset:hover { background: var(--ink); color: var(--paper); }
+pre { background: var(--codebg); color: var(--codefg); border: 1px solid var(--ink); border-radius: 0; padding: 18px; max-height: 380px; overflow: auto; font: 400 13px/1.7 var(--mono); margin: 0; }main > * { animation: rise 0.7s cubic-bezier(0.22, 1, 0.36, 1) both; }
+main > *:nth-child(2) { animation-delay: 0.08s; }
+main > *:nth-child(3) { animation-delay: 0.16s; }
+main > *:nth-child(4) { animation-delay: 0.24s; }
+main > *:nth-child(5) { animation-delay: 0.32s; }
+main > *:nth-child(6) { animation-delay: 0.4s; }
+@keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }@media (prefers-reduced-motion: reduce) { main > * { animation: none; } }
+@media (max-width: 640px) { nav .links { gap: 16px; } h1 { font-size: 34px; } main { padding: 44px 18px 64px; } }
 </style>
 </head>
 <body>
-<main>
+<nav>
+<div class="wrap"><a class="brand" href="/home/">parth_database</a><div class="links">
+<a href="/home/"><i>01</i>Home</a>
+<a href="/index.html"><i>02</i>Console</a>
+<a href="https://github.com/Developer-Parth/parth_database"><i>03</i>GitHub</a>
+</div></div>
+</nav>
+<main><p class="eyebrow">In-browser SQL playground</p>
 <h1>parth_db in-browser SQL</h1>
 <p class="note">Runs entirely in your browser on an in-memory database. Nothing is saved.</p>
 <textarea id="sql" rows="8" cols="80">BEGIN;
 CREATE TABLE t (id INTEGER PRIMARY KEY, name TEXT);
 INSERT INTO t VALUES (1, 'a');
-SELECT * FROM t;
-COMMIT;</textarea>
-<p><button id="run">Run</button> <button id="reset">Reset</button></p>
+SELECT * FROM t;COMMIT;</textarea>
+<p class="actions"><button id="run">Run</button> <button id="reset">Reset</button></p>
 <pre id="output">loading</pre>
 <script src="playground.js"></script>
 </main>
