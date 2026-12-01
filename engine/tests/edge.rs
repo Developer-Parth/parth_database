@@ -652,3 +652,11 @@ fn insert_then_delete_all_leaves_zero_rows() { let dir = temp_dir("deleteallrows
 fn reopen_after_drop_table_is_gone() { let dir = temp_dir("dropreopen"); { let db = Database::open(&dir).unwrap(); q(&db, "CREATE TABLE t (id INT PRIMARY KEY, n INT)"); q(&db, "DROP TABLE t"); } let db = Database::open(&dir).unwrap(); assert!(execute(&db, "SELECT n FROM t").is_err()); let _ = std::fs::remove_dir_all(&dir); }
 #[test]
 fn multiple_tables_survive_reopen() { let dir = temp_dir("multitabreopen"); { let db = Database::open(&dir).unwrap(); q(&db, "CREATE TABLE t1 (id INT PRIMARY KEY, n INT)"); q(&db, "CREATE TABLE t2 (id INT PRIMARY KEY, n INT)"); q(&db, "INSERT INTO t1 VALUES (1, 10)"); q(&db, "INSERT INTO t2 VALUES (2, 20)"); } let db = Database::open(&dir).unwrap(); assert_eq!(q(&db, "SELECT n FROM t1").rows.len(), 1); assert_eq!(q(&db, "SELECT n FROM t2").rows.len(), 1); let _ = std::fs::remove_dir_all(&dir); }
+#[test]
+fn update_changes_value() { let dir = temp_dir("updateval"); let db = Database::open(&dir).unwrap(); q(&db, "CREATE TABLE t (id INT PRIMARY KEY, n INT)"); q(&db, "INSERT INTO t VALUES (1, 10)"); q(&db, "UPDATE t SET n = 25 WHERE id = 1"); assert_eq!(q(&db, "SELECT n FROM t WHERE n = 25").rows.len(), 1); let _ = std::fs::remove_dir_all(&dir); }
+#[test]
+fn primary_key_duplicate_insert_is_error() { let dir = temp_dir("duppk"); let db = Database::open(&dir).unwrap(); q(&db, "CREATE TABLE t (id INT PRIMARY KEY, n INT)"); q(&db, "INSERT INTO t VALUES (1, 10)"); assert!(execute(&db, "INSERT INTO t VALUES (1, 20)").is_err()); let _ = std::fs::remove_dir_all(&dir); }
+#[test]
+fn where_filters_rows() { let dir = temp_dir("wherefilter"); let db = Database::open(&dir).unwrap(); q(&db, "CREATE TABLE t (id INT PRIMARY KEY, n INT)"); q(&db, "INSERT INTO t VALUES (1, 10)"); q(&db, "INSERT INTO t VALUES (2, 20)"); q(&db, "INSERT INTO t VALUES (3, 30)"); assert_eq!(q(&db, "SELECT n FROM t WHERE n > 15").rows.len(), 2); let _ = std::fs::remove_dir_all(&dir); }
+#[test]
+fn drop_missing_table_is_error() { let dir = temp_dir("dropnotab"); let db = Database::open(&dir).unwrap(); assert!(execute(&db, "DROP TABLE t").is_err()); let _ = std::fs::remove_dir_all(&dir); }
