@@ -624,3 +624,15 @@ fn limit_zero_or_larger_than_table_is_safe() { let dir = temp_dir("limitbig"); l
 #[test]
 
 fn select_after_reopen_with_no_rows_is_empty() { let dir = temp_dir("emptyreopen"); { let db = Database::open(&dir).unwrap(); q(&db, "CREATE TABLE t (id INT PRIMARY KEY, n INT)"); } let db = Database::open(&dir).unwrap(); assert!(q(&db, "SELECT n FROM t").rows.is_empty()); let _ = std::fs::remove_dir_all(&dir); }
+
+#[test]
+fn sum_of_negative_and_positive_values_nets_out() { let dir = temp_dir("sumneg"); let db = Database::open(&dir).unwrap(); q(&db, "CREATE TABLE t (id INT PRIMARY KEY, n INT)"); q(&db, "INSERT INTO t VALUES (1, -10)"); q(&db, "INSERT INTO t VALUES (2, 25)"); assert_eq!(q(&db, "SELECT SUM(n) FROM t").rows[0][0], Value::Int(15)); let _ = std::fs::remove_dir_all(&dir); }
+
+#[test]
+fn delete_missing_table_is_error() { let dir = temp_dir("delnotab"); let db = Database::open(&dir).unwrap(); assert!(execute(&db, "DELETE FROM nope WHERE id = 1").is_err()); let _ = std::fs::remove_dir_all(&dir); }
+
+#[test]
+fn insert_into_missing_table_is_error() { let dir = temp_dir("insnotab"); let db = Database::open(&dir).unwrap(); assert!(execute(&db, "INSERT INTO nope VALUES (1, 1)").is_err()); let _ = std::fs::remove_dir_all(&dir); }
+
+#[test]
+fn create_duplicate_table_is_error() { let dir = temp_dir("dupcreate"); let db = Database::open(&dir).unwrap(); q(&db, "CREATE TABLE t (id INT PRIMARY KEY, n INT)"); assert!(execute(&db, "CREATE TABLE t (id INT PRIMARY KEY, n INT)").is_err()); let _ = std::fs::remove_dir_all(&dir); }
