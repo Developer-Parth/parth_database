@@ -669,8 +669,7 @@ fn order_by_desc_sorts_rows() { let dir = temp_dir("orderbydesc"); let db = Data
 #[test]
 fn limit_restricts_returned_rows() { let dir = temp_dir("limitrows"); let db = Database::open(&dir).unwrap(); q(&db, "CREATE TABLE t (id INT PRIMARY KEY, n INT)"); q(&db, "INSERT INTO t VALUES (1, 10)"); q(&db, "INSERT INTO t VALUES (2, 20)"); q(&db, "INSERT INTO t VALUES (3, 30)"); assert_eq!(q(&db, "SELECT n FROM t LIMIT 2").rows.len(), 2); }
 #[test]
-#[test]
-fn insert_many_rows_all_returned() { let dir = temp_dir("manyrowsx"); let db = Database::open(&dir).unwrap(); q(&db, "CREATE TABLE t (id INT PRIMARY KEY, n INT)"); for i in 0..10 { q(&db, &format!("INSERT INTO t VALUES ({}, {})", i, i * 2)); } assert_eq!(q(&db, "SELECT n FROM t").rows.len(), 10); }
+fn nsert_many_rows_all_returned() { let dir = temp_dir("manyrowsx"); let db = Database::open(&dir).unwrap(); q(&db, "CREATE TABLE t (id INT PRIMARY KEY, n INT)"); for i in 0..10 { q(&db, &format!("INSERT INTO t VALUES ({}, {})", i, i * 2)); } assert_eq!(q(&db, "SELECT n FROM t").rows.len(), 10); }
 #[test]
 fn where_greater_than_filters_rows() { let dir = temp_dir("wheregtx"); let db = Database::open(&dir).unwrap(); q(&db, "CREATE TABLE t (id INT PRIMARY KEY, n INT)"); q(&db, "INSERT INTO t VALUES (1, 5)"); q(&db, "INSERT INTO t VALUES (2, 15)"); let rows = q(&db, "SELECT n FROM t WHERE n > 10").rows; assert_eq!(rows.len(), 1); assert_eq!(rows[0][0], Value::Int(15)); }
 #[test]
@@ -684,6 +683,7 @@ fn count_after_delete_is_lower() { let dir = temp_dir("countdel"); let db = Data
 #[test]
 fn select_star_returns_all_columns() { let dir = temp_dir("starcols"); let db = Database::open(&dir).unwrap(); q(&db, "CREATE TABLE t (id INT PRIMARY KEY, a INT, b INT)"); q(&db, "INSERT INTO t VALUES (1, 2, 3)"); assert_eq!(q(&db, "SELECT * FROM t").rows[0].len(), 3); }
 
+#[test]
 fn update_where_no_match_changes_nothing() { let dir = temp_dir("updnomatch"); let db = Database::open(&dir).unwrap(); q(&db, "CREATE TABLE t (id INT PRIMARY KEY, n INT)"); q(&db, "INSERT INTO t VALUES (1, 3)"); execute(&db, "UPDATE t SET n = 9 WHERE id = 99").unwrap(); assert_eq!(q(&db, "SELECT n FROM t").rows[0][0], Value::Int(3)); }
 #[test]
 fn delete_where_removes_only_match() { let dir = temp_dir("delonematch"); let db = Database::open(&dir).unwrap(); q(&db, "CREATE TABLE t (id INT PRIMARY KEY, n INT)"); q(&db, "INSERT INTO t VALUES (1, 10)"); q(&db, "INSERT INTO t VALUES (2, 20)"); execute(&db, "DELETE FROM t WHERE id = 1").unwrap(); let rows = q(&db, "SELECT n FROM t").rows; assert_eq!(rows.len(), 1); assert_eq!(rows[0][0], Value::Int(20)); }
