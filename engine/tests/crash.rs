@@ -489,3 +489,36 @@ fn large_value_delete_pairs_are_all_or_nothing_after_hard_kill() {
     drop(second);
     let _ = std::fs::remove_dir_all(&dir);
 }
+#[test]
+fn crash_keeps_committed_rows() {
+    let dir = datadir("keeps");
+    let mut first = start(&dir);
+    let (code, _) = try_sql(
+        first.addr,
+        "BEGIN; CREATE TABLE kv (k INTEGER PRIMARY KEY, v TEXT); INSERT INTO kv VALUES (1, 'crash_a'); COMMIT;",
+    )
+    .unwrap();
+    assert_eq!(code, 200);
+    first.child.kill().unwrap();
+    first.child.wait().unwrap();
+    let second = start(&dir);
+    let (_, body) = try_sql(second.addr, "SELECT k, v FROM kv").unwrap();
+    assert!(body.contains("crash_a"), "committed row missing: {body}");
+    drop(second);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+#[test]
+fn crash_drops_uncommitted_rows() {
+    let dir = datadir("drops");
+    let mut first = start(&dir);
+    let (code, _) = try_sql(first.addr, "CREATE TABLE kv (k INTEGER PRIMARY KEY, v TEXT)").unwrap();
+    assert_eq!(code, 200);
+    let _ = try_sql(first.addr, "BEGIN; INSERT INTO kv VALUES (1, 'crash_b');");
+    first.child.kill().unwrap();
+    first.child.wait().unwrap();
+    let second = start(&dir);
+    let (_, body) = try_sql(second.addr, "SELECT k, v FROM kv").unwrap();
+    assert!(!body.contains("crash_b"), "uncommitted row present: {body}");
+    drop(second);
+    let _ = std::fs::remove_dir_all(&dir);
+}
