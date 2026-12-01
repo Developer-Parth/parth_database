@@ -7,9 +7,9 @@ A small relational database engine written in Rust, with an HTTP API and a brows
 
 Unzip the demo bundle, run start.cmd, and the console opens at http://127.0.0.1:8787/. The demo token and sample queries are in docs/try-it.md.
 
-## Browser playground (local only)
+## Browser playground
 
-The engine also builds to WebAssembly and runs an in-memory database in a browser page. It is a separate path from the disk engine: nothing is saved and no server is involved. It is not hosted anywhere.
+The engine also builds to WebAssembly and runs an in-memory database in a browser page. It is a separate path from the disk engine: nothing is saved and no server is involved. It is hosted at https://parthdatabase.vercel.app/playground/ (the playground folder of this repository, deployed by Vercel).
 
 To rebuild the module, run `rustup target add wasm32-unknown-unknown`, then from engine/ run `cargo build --release --target wasm32-unknown-unknown` and copy target/wasm32-unknown-unknown/release/parth_db.wasm to playground/parth_db.wasm.
 
