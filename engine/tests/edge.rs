@@ -636,3 +636,11 @@ fn insert_into_missing_table_is_error() { let dir = temp_dir("insnotab"); let db
 
 #[test]
 fn create_duplicate_table_is_error() { let dir = temp_dir("dupcreate"); let db = Database::open(&dir).unwrap(); q(&db, "CREATE TABLE t (id INT PRIMARY KEY, n INT)"); assert!(execute(&db, "CREATE TABLE t (id INT PRIMARY KEY, n INT)").is_err()); let _ = std::fs::remove_dir_all(&dir); }
+#[test]
+fn reopen_preserves_rows() { let dir = temp_dir("reopenrows"); { let db = Database::open(&dir).unwrap(); q(&db, "CREATE TABLE t (id INT PRIMARY KEY, n INT)"); q(&db, "INSERT INTO t VALUES (1, 10)"); q(&db, "INSERT INTO t VALUES (2, 20)"); } let db = Database::open(&dir).unwrap(); assert_eq!(q(&db, "SELECT n FROM t").rows.len(), 2); let _ = std::fs::remove_dir_all(&dir); }
+#[test]
+fn drop_then_recreate_table_works() { let dir = temp_dir("droprecreate"); let db = Database::open(&dir).unwrap(); q(&db, "CREATE TABLE t (id INT PRIMARY KEY, n INT)"); q(&db, "DROP TABLE t"); q(&db, "CREATE TABLE t (id INT PRIMARY KEY, n INT)"); q(&db, "INSERT INTO t VALUES (1, 10)"); assert_eq!(q(&db, "SELECT n FROM t").rows.len(), 1); let _ = std::fs::remove_dir_all(&dir); }
+#[test]
+fn update_missing_table_is_error() { let dir = temp_dir("updnotab"); let db = Database::open(&dir).unwrap(); assert!(execute(&db, "UPDATE t SET n = 1 WHERE id = 1").is_err()); let _ = std::fs::remove_dir_all(&dir); }
+#[test]
+fn delete_from_missing_table_is_error() { let dir = temp_dir("delmissingtab"); let db = Database::open(&dir).unwrap(); assert!(execute(&db, "DELETE FROM t WHERE id = 1").is_err()); let _ = std::fs::remove_dir_all(&dir); }
