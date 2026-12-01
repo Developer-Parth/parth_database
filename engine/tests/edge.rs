@@ -557,3 +557,9 @@ fn update_changes_value_in_place() { let dir = temp_dir("updinplace"); let db = 
 
 #[test]
 fn delete_all_rows_leaves_empty_select() { let dir = temp_dir("delall"); let db = Database::open(&dir).unwrap(); q(&db, "CREATE TABLE t (id INT PRIMARY KEY, n INT)"); q(&db, "INSERT INTO t VALUES (1, 10)"); q(&db, "INSERT INTO t VALUES (2, 20)"); q(&db, "DELETE FROM t WHERE id = 1"); q(&db, "DELETE FROM t WHERE id = 2"); assert!(q(&db, "SELECT n FROM t").rows.is_empty()); let _ = std::fs::remove_dir_all(&dir); }
+
+#[test]
+fn where_greater_than_filters_non_key_column() { let dir = temp_dir("wheregt"); let db = Database::open(&dir).unwrap(); q(&db, "CREATE TABLE t (id INT PRIMARY KEY, n INT)"); q(&db, "INSERT INTO t VALUES (1, 10)"); q(&db, "INSERT INTO t VALUES (2, 20)"); q(&db, "INSERT INTO t VALUES (3, 30)"); let r = q(&db, "SELECT id FROM t WHERE n > 15"); assert_eq!(r.rows.len(), 2); assert_eq!(r.rows[0][0], Value::Int(2)); let _ = std::fs::remove_dir_all(&dir); }
+
+#[test]
+fn sum_over_updated_rows_uses_new_values() { let dir = temp_dir("sumupd"); let db = Database::open(&dir).unwrap(); q(&db, "CREATE TABLE t (id INT PRIMARY KEY, n INT)"); q(&db, "INSERT INTO t VALUES (1, 10)"); q(&db, "INSERT INTO t VALUES (2, 20)"); q(&db, "UPDATE t SET n = 25 WHERE id = 2"); let r = q(&db, "SELECT SUM(n) FROM t"); assert_eq!(r.rows[0][0], Value::Int(35)); let _ = std::fs::remove_dir_all(&dir); }
