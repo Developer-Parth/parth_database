@@ -655,13 +655,13 @@ fn multiple_tables_survive_reopen() { let dir = temp_dir("multitabreopen"); { le
 #[test]
 fn update_changes_value() { let dir = temp_dir("updateval"); let db = Database::open(&dir).unwrap(); q(&db, "CREATE TABLE t (id INT PRIMARY KEY, n INT)"); q(&db, "INSERT INTO t VALUES (1, 10)"); q(&db, "UPDATE t SET n = 25 WHERE id = 1"); assert_eq!(q(&db, "SELECT n FROM t WHERE n = 25").rows.len(), 1); let _ = std::fs::remove_dir_all(&dir); }
 #[test]
-fn primary_key_duplicate_insert_is_error() { let dir = temp_dir("duppk"); let db = Database::open(&dir).unwrap(); q(&db, "CREATE TABLE t (id INT PRIMARY KEY, n INT)"); q(&db, "INSERT INTO t VALUES (1, 10)"); assert!(execute(&db, "INSERT INTO t VALUES (1, 20)").is_err()); let _ = std::fs::remove_dir_all(&dir); }
+fn primary_key_duplicate_insert_is_error() { let dir = temp_dir("duppkx"); let db = Database::open(&dir).unwrap(); q(&db, "CREATE TABLE t (id INT PRIMARY KEY, n INT)"); q(&db, "INSERT INTO t VALUES (1, 10)"); assert!(execute(&db, "INSERT INTO t VALUES (1, 20)").is_err()); let _ = std::fs::remove_dir_all(&dir); }
 #[test]
 fn where_filters_rows() { let dir = temp_dir("wherefilter"); let db = Database::open(&dir).unwrap(); q(&db, "CREATE TABLE t (id INT PRIMARY KEY, n INT)"); q(&db, "INSERT INTO t VALUES (1, 10)"); q(&db, "INSERT INTO t VALUES (2, 20)"); q(&db, "INSERT INTO t VALUES (3, 30)"); assert_eq!(q(&db, "SELECT n FROM t WHERE n > 15").rows.len(), 2); let _ = std::fs::remove_dir_all(&dir); }
 #[test]
 fn drop_missing_table_is_error() { let dir = temp_dir("dropnotab"); let db = Database::open(&dir).unwrap(); assert!(execute(&db, "DROP TABLE t").is_err()); let _ = std::fs::remove_dir_all(&dir); }
 #[test]
-fn count_empty_table_returns_zero() { let dir = temp_dir("countempty"); let db = Database::open(&dir).unwrap(); q(&db, "CREATE TABLE t (id INT PRIMARY KEY, n INT)"); assert_eq!(q(&db, "SELECT COUNT(*) FROM t").rows[0][0], Value::Int(0)); }
+fn count_empty_table_returns_zero() { let dir = temp_dir("countemptyx"); let db = Database::open(&dir).unwrap(); q(&db, "CREATE TABLE t (id INT PRIMARY KEY, n INT)"); assert_eq!(q(&db, "SELECT COUNT(*) FROM t").rows[0][0], Value::Int(0)); }
 #[test]
 fn count_star_counts_all_rows() { let dir = temp_dir("countrows"); let db = Database::open(&dir).unwrap(); q(&db, "CREATE TABLE t (id INT PRIMARY KEY, n INT)"); q(&db, "INSERT INTO t VALUES (1, 10)"); q(&db, "INSERT INTO t VALUES (2, 20)"); q(&db, "INSERT INTO t VALUES (3, 30)"); assert_eq!(q(&db, "SELECT COUNT(*) FROM t").rows[0][0], Value::Int(3)); }
 #[test]
@@ -670,11 +670,11 @@ fn order_by_desc_sorts_rows() { let dir = temp_dir("orderbydesc"); let db = Data
 fn limit_restricts_returned_rows() { let dir = temp_dir("limitrows"); let db = Database::open(&dir).unwrap(); q(&db, "CREATE TABLE t (id INT PRIMARY KEY, n INT)"); q(&db, "INSERT INTO t VALUES (1, 10)"); q(&db, "INSERT INTO t VALUES (2, 20)"); q(&db, "INSERT INTO t VALUES (3, 30)"); assert_eq!(q(&db, "SELECT n FROM t LIMIT 2").rows.len(), 2); }
 #[test]
 #[test]
-fn insert_many_rows_all_returned() { let dir = temp_dir("manyrows"); let db = Database::open(&dir).unwrap(); q(&db, "CREATE TABLE t (id INT PRIMARY KEY, n INT)"); for i in 0..10 { q(&db, &format!("INSERT INTO t VALUES ({}, {})", i, i * 2)); } assert_eq!(q(&db, "SELECT n FROM t").rows.len(), 10); }
+fn insert_many_rows_all_returned() { let dir = temp_dir("manyrowsx"); let db = Database::open(&dir).unwrap(); q(&db, "CREATE TABLE t (id INT PRIMARY KEY, n INT)"); for i in 0..10 { q(&db, &format!("INSERT INTO t VALUES ({}, {})", i, i * 2)); } assert_eq!(q(&db, "SELECT n FROM t").rows.len(), 10); }
 #[test]
-fn where_greater_than_filters_rows() { let dir = temp_dir("wheregt"); let db = Database::open(&dir).unwrap(); q(&db, "CREATE TABLE t (id INT PRIMARY KEY, n INT)"); q(&db, "INSERT INTO t VALUES (1, 5)"); q(&db, "INSERT INTO t VALUES (2, 15)"); let rows = q(&db, "SELECT n FROM t WHERE n > 10").rows; assert_eq!(rows.len(), 1); assert_eq!(rows[0][0], Value::Int(15)); }
+fn where_greater_than_filters_rows() { let dir = temp_dir("wheregtx"); let db = Database::open(&dir).unwrap(); q(&db, "CREATE TABLE t (id INT PRIMARY KEY, n INT)"); q(&db, "INSERT INTO t VALUES (1, 5)"); q(&db, "INSERT INTO t VALUES (2, 15)"); let rows = q(&db, "SELECT n FROM t WHERE n > 10").rows; assert_eq!(rows.len(), 1); assert_eq!(rows[0][0], Value::Int(15)); }
 #[test]
-fn where_lt_keeps_smaller_rows() { let dir = temp_dir("wherelt"); let db = Database::open(&dir).unwrap(); q(&db, "CREATE TABLE t (id INT PRIMARY KEY, n INT)"); q(&db, "INSERT INTO t VALUES (1, 5)"); q(&db, "INSERT INTO t VALUES (2, 15)"); let rows = q(&db, "SELECT n FROM t WHERE n < 10").rows; assert_eq!(rows.len(), 1); assert_eq!(rows[0][0], Value::Int(5)); }
+fn where_lt_keeps_smaller_rows() { let dir = temp_dir("whereltx"); let db = Database::open(&dir).unwrap(); q(&db, "CREATE TABLE t (id INT PRIMARY KEY, n INT)"); q(&db, "INSERT INTO t VALUES (1, 5)"); q(&db, "INSERT INTO t VALUES (2, 15)"); let rows = q(&db, "SELECT n FROM t WHERE n < 10").rows; assert_eq!(rows.len(), 1); assert_eq!(rows[0][0], Value::Int(5)); }
 #[test]
 fn update_without_where_changes_all_rows() { let dir = temp_dir("updall"); let db = Database::open(&dir).unwrap(); q(&db, "CREATE TABLE t (id INT PRIMARY KEY, n INT)"); q(&db, "INSERT INTO t VALUES (1, 5)"); q(&db, "INSERT INTO t VALUES (2, 7)"); execute(&db, "UPDATE t SET n = 0").unwrap(); assert_eq!(q(&db, "SELECT n FROM t WHERE n = 0").rows.len(), 2); }
 #[test]
@@ -702,4 +702,16 @@ fn order_by_asc_sorts_rows() { let dir = temp_dir("orderbyasc"); let db = Databa
 #[test]
 fn sum_adds_all_values() { let dir = temp_dir("sumvals"); let db = Database::open(&dir).unwrap(); q(&db, "CREATE TABLE t (id INT PRIMARY KEY, n INT)"); q(&db, "INSERT INTO t VALUES (1, 10)"); q(&db, "INSERT INTO t VALUES (2, 20)"); assert_eq!(q(&db, "SELECT SUM(n) FROM t").rows[0][0], Value::Int(30)); }
 #[test]
-fn insert_zero_value_roundtrips() { let dir = temp_dir("zeroval"); let db = Database::open(&dir).unwrap(); q(&db, "CREATE TABLE t (id INT PRIMARY KEY, n INT)"); q(&db, "INSERT INTO t VALUES (0, 0)"); assert_eq!(q(&db, "SELECT n FROM t").rows[0][0], Value::Int(0)); }
+fn insert_zero_value_roundtrips() { let dir = temp_dir("zerovalx"); let db = Database::open(&dir).unwrap(); q(&db, "CREATE TABLE t (id INT PRIMARY KEY, n INT)"); q(&db, "INSERT INTO t VALUES (0, 0)"); assert_eq!(q(&db, "SELECT n FROM t").rows[0][0], Value::Int(0)); }
+#[test]
+fn max_returns_largest_value() { let dir = temp_dir("maxval"); let db = Database::open(&dir).unwrap(); q(&db, "CREATE TABLE t (id INT PRIMARY KEY, n INT)"); q(&db, "INSERT INTO t VALUES (1, 10)"); q(&db, "INSERT INTO t VALUES (2, 20)"); assert_eq!(q(&db, "SELECT MAX(n) FROM t").rows[0][0], Value::Int(20)); }
+#[test]
+fn two_tables_are_independent() { let dir = temp_dir("twotables"); let db = Database::open(&dir).unwrap(); q(&db, "CREATE TABLE a (id INT PRIMARY KEY, n INT)"); q(&db, "CREATE TABLE b (id INT PRIMARY KEY, n INT)"); q(&db, "INSERT INTO a VALUES (1, 10)"); assert!(q(&db, "SELECT n FROM b").rows.is_empty()); }
+#[test]
+fn drop_one_table_keeps_other() { let dir = temp_dir("dropone"); let db = Database::open(&dir).unwrap(); q(&db, "CREATE TABLE a (id INT PRIMARY KEY, n INT)"); q(&db, "CREATE TABLE b (id INT PRIMARY KEY, n INT)"); q(&db, "INSERT INTO b VALUES (1, 7)"); execute(&db, "DROP TABLE a").unwrap(); assert_eq!(q(&db, "SELECT n FROM b").rows[0][0], Value::Int(7)); }
+#[test]
+fn update_twice_keeps_latest_value() { let dir = temp_dir("updtwice"); let db = Database::open(&dir).unwrap(); q(&db, "CREATE TABLE t (id INT PRIMARY KEY, n INT)"); q(&db, "INSERT INTO t VALUES (1, 1)"); execute(&db, "UPDATE t SET n = 5 WHERE id = 1").unwrap(); execute(&db, "UPDATE t SET n = 7 WHERE id = 1").unwrap(); assert_eq!(q(&db, "SELECT n FROM t").rows[0][0], Value::Int(7)); }
+#[test]
+fn order_by_desc_limit_returns_top() { let dir = temp_dir("ordlimit"); let db = Database::open(&dir).unwrap(); q(&db, "CREATE TABLE t (id INT PRIMARY KEY, n INT)"); q(&db, "INSERT INTO t VALUES (1, 3)"); q(&db, "INSERT INTO t VALUES (2, 9)"); q(&db, "INSERT INTO t VALUES (3, 6)"); let rows = q(&db, "SELECT n FROM t ORDER BY n DESC LIMIT 1").rows; assert_eq!(rows.len(), 1); assert_eq!(rows[0][0], Value::Int(9)); }
+#[test]
+fn count_distinct_ignores_duplicates() { let dir = temp_dir("countdistinct"); let db = Database::open(&dir).unwrap(); q(&db, "CREATE TABLE t (id INT PRIMARY KEY, n INT)"); q(&db, "INSERT INTO t VALUES (1, 5)"); q(&db, "INSERT INTO t VALUES (2, 5)"); q(&db, "INSERT INTO t VALUES (3, 7)"); assert_eq!(q(&db, "SELECT COUNT(DISTINCT n) FROM t").rows[0][0], Value::Int(2)); }
