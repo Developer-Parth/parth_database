@@ -590,3 +590,15 @@ fn many_rows_count_matches_inserts() { let dir = temp_dir("manycnt"); let db = D
 
 #[test]
 fn many_rows_survive_reopen() { let dir = temp_dir("manyreopen"); { let db = Database::open(&dir).unwrap(); q(&db, "CREATE TABLE t (id INT PRIMARY KEY, n INT)"); for i in 0..30 { q(&db, &format!("INSERT INTO t VALUES ({}, {})", i, i)); } } let db = Database::open(&dir).unwrap(); assert_eq!(q(&db, "SELECT COUNT(*) FROM t").rows[0][0], Value::Int(30)); let _ = std::fs::remove_dir_all(&dir); }
+
+#[test]
+fn delete_by_non_key_filter_removes_matching_rows() { let dir = temp_dir("delnk"); let db = Database::open(&dir).unwrap(); q(&db, "CREATE TABLE t (id INT PRIMARY KEY, n INT)"); q(&db, "INSERT INTO t VALUES (1, 10)"); q(&db, "INSERT INTO t VALUES (2, 20)"); q(&db, "INSERT INTO t VALUES (3, 20)"); q(&db, "DELETE FROM t WHERE n = 20"); let r = q(&db, "SELECT id FROM t"); assert_eq!(r.rows.len(), 1); assert_eq!(r.rows[0][0], Value::Int(1)); let _ = std::fs::remove_dir_all(&dir); }
+
+#[test]
+fn update_by_non_key_filter_changes_all_matches() { let dir = temp_dir("updnk"); let db = Database::open(&dir).unwrap(); q(&db, "CREATE TABLE t (id INT PRIMARY KEY, n INT)"); q(&db, "INSERT INTO t VALUES (1, 5)"); q(&db, "INSERT INTO t VALUES (2, 5)"); q(&db, "INSERT INTO t VALUES (3, 7)"); q(&db, "UPDATE t SET n = 6 WHERE n = 5"); let r = q(&db, "SELECT COUNT(*) FROM t WHERE n = 6"); assert_eq!(r.rows[0][0], Value::Int(2)); let _ = std::fs::remove_dir_all(&dir); }
+
+#[test]
+fn negative_numbers_round_trip() { let dir = temp_dir("negnum"); let db = Database::open(&dir).unwrap(); q(&db, "CREATE TABLE t (id INT PRIMARY KEY, n INT)"); q(&db, "INSERT INTO t VALUES (1, -42)"); let r = q(&db, "SELECT n FROM t WHERE id = 1"); assert_eq!(r.rows[0][0], Value::Int(-42)); let _ = std::fs::remove_dir_all(&dir); }
+
+#[test]
+fn drop_and_recreate_table_starts_empty() { let dir = temp_dir("droprec"); let db = Database::open(&dir).unwrap(); q(&db, "CREATE TABLE t (id INT PRIMARY KEY, n INT)"); q(&db, "INSERT INTO t VALUES (1, 10)"); q(&db, "DROP TABLE t"); q(&db, "CREATE TABLE t (id INT PRIMARY KEY, n INT)"); assert!(q(&db, "SELECT n FROM t").rows.is_empty()); let _ = std::fs::remove_dir_all(&dir); }
