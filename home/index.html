@@ -310,7 +310,8 @@ nav .links { gap: 16px; }nav .links a i { display: none; }
 <pre>CREATE TABLE t (id INT PRIMARY KEY, g TEXT, v INT)
 INSERT INTO t VALUES (1,'a',10),(2,'a',20),(3,'b',5)
 SELECT g, COUNT(*), SUM(v) FROM t
-GROUP BY g HAVING SUM(v) &gt; 6 ORDER BY g<span class="cursor"></span></pre>
+GROUP BY g HAVING SUM(v) &gt; 6 ORDER BY g
+<span class="cursor"></span></pre>
 <div class="result">
 <table>
 <tr><th>g</th><th>COUNT(*)</th><th>SUM(v)</th></tr>
@@ -436,7 +437,8 @@ SELECT g, COUNT(*), SUM(v) FROM t GROUP BY g HAVING SUM(v) &gt; 6 ORDER BY g</pr
 </div>
 </div>
 <pre class="rv"><span class="c"># powershell, from the repo root</span>
-cd engine$env:PARTH_DB_DIR = "D:\parth_data"
+cd engine
+$env:PARTH_DB_DIR = "D:\parth_data"
 $env:PARTH_DB_TOKEN = "&lt;your secret, 16+ characters&gt;"
 $env:PARTH_DB_ADDR = "127.0.0.1:8787"
 cargo run</pre>
@@ -457,4 +459,4 @@ io.unobserve(entry.target);
 }, { threshold: 0.15 });document.querySelectorAll(".rv, .rule").forEach((el) => io.observe(el));
 </script>
 </body>
-</html></div></section></div>
+</html>
