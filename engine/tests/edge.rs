@@ -669,7 +669,7 @@ fn order_by_desc_sorts_rows() { let dir = temp_dir("orderbydesc"); let db = Data
 #[test]
 fn limit_restricts_returned_rows() { let dir = temp_dir("limitrows"); let db = Database::open(&dir).unwrap(); q(&db, "CREATE TABLE t (id INT PRIMARY KEY, n INT)"); q(&db, "INSERT INTO t VALUES (1, 10)"); q(&db, "INSERT INTO t VALUES (2, 20)"); q(&db, "INSERT INTO t VALUES (3, 30)"); assert_eq!(q(&db, "SELECT n FROM t LIMIT 2").rows.len(), 2); }
 #[test]
-fn nsert_many_rows_all_returned() { let dir = temp_dir("manyrowsx"); let db = Database::open(&dir).unwrap(); q(&db, "CREATE TABLE t (id INT PRIMARY KEY, n INT)"); for i in 0..10 { q(&db, &format!("INSERT INTO t VALUES ({}, {})", i, i * 2)); } assert_eq!(q(&db, "SELECT n FROM t").rows.len(), 10); }
+fn insert_many_rows_all_returned() { let dir = temp_dir("manyrowsx"); let db = Database::open(&dir).unwrap(); q(&db, "CREATE TABLE t (id INT PRIMARY KEY, n INT)"); for i in 0..10 { q(&db, &format!("INSERT INTO t VALUES ({}, {})", i, i * 2)); } assert_eq!(q(&db, "SELECT n FROM t").rows.len(), 10); }
 #[test]
 fn where_greater_than_filters_rows() { let dir = temp_dir("wheregtx"); let db = Database::open(&dir).unwrap(); q(&db, "CREATE TABLE t (id INT PRIMARY KEY, n INT)"); q(&db, "INSERT INTO t VALUES (1, 5)"); q(&db, "INSERT INTO t VALUES (2, 15)"); let rows = q(&db, "SELECT n FROM t WHERE n > 10").rows; assert_eq!(rows.len(), 1); assert_eq!(rows[0][0], Value::Int(15)); }
 #[test]
