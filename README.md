@@ -4,6 +4,8 @@ a database engine im building from scratch in rust
 
 wip
 
+homepage: https://parthdatabase.vercel.app - demo, playground and build instructions live there
+
 ## how to run this
 
 the easy way (windows, no rust needed):
