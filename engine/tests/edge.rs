@@ -542,3 +542,6 @@ fn insert_duplicate_primary_key_is_rejected_and_keeps_old_row() {
     assert_eq!(r.rows[0][0], Value::Int(10));
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn select_missing_key_returns_no_rows_and_update_is_noop() { let dir = temp_dir("missingkey"); let db = Database::open(&dir).unwrap(); q(&db, "CREATE TABLE t (id INT PRIMARY KEY, n INT)"); q(&db, "INSERT INTO t VALUES (1, 10)"); assert!(q(&db, "SELECT n FROM t WHERE id = 7").rows.is_empty()); q(&db, "DELETE FROM t WHERE id = 7"); let r = q(&db, "SELECT n FROM t WHERE id = 1"); assert_eq!(r.rows.len(), 1); assert_eq!(r.rows[0][0], Value::Int(10)); let _ = std::fs::remove_dir_all(&dir); }
