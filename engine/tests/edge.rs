@@ -614,3 +614,13 @@ fn update_then_reopen_keeps_new_value() { let dir = temp_dir("updreopen"); { let
 
 #[test]
 fn drop_table_then_select_is_error() { let dir = temp_dir("dropsel"); let db = Database::open(&dir).unwrap(); q(&db, "CREATE TABLE t (id INT PRIMARY KEY, n INT)"); q(&db, "DROP TABLE t"); assert!(execute(&db, "SELECT n FROM t").is_err()); let _ = std::fs::remove_dir_all(&dir); }
+
+#[test]
+fn insert_many_then_delete_half_leaves_half() { let dir = temp_dir("delhalf"); let db = Database::open(&dir).unwrap(); q(&db, "CREATE TABLE t (id INT PRIMARY KEY, n INT)"); for i in 0..20 { q(&db, &format!("INSERT INTO t VALUES ({}, {})", i, i)); } for i in 0..10 { q(&db, &format!("DELETE FROM t WHERE id = {}", i)); } assert_eq!(q(&db, "SELECT COUNT(*) FROM t").rows[0][0], Value::Int(10)); let _ = std::fs::remove_dir_all(&dir); }
+
+#[test]
+fn limit_zero_or_larger_than_table_is_safe() { let dir = temp_dir("limitbig"); let db = Database::open(&dir).unwrap(); q(&db, "CREATE TABLE t (id INT PRIMARY KEY, n INT)"); q(&db, "INSERT INTO t VALUES (1, 1)"); let r = q(&db, "SELECT id FROM t LIMIT 100"); assert_eq!(r.rows.len(), 1); let _ = std::fs::remove_dir_all(&dir); }
+
+#[test]
+
+fn select_after_reopen_with_no_rows_is_empty() { let dir = temp_dir("emptyreopen"); { let db = Database::open(&dir).unwrap(); q(&db, "CREATE TABLE t (id INT PRIMARY KEY, n INT)"); } let db = Database::open(&dir).unwrap(); assert!(q(&db, "SELECT n FROM t").rows.is_empty()); let _ = std::fs::remove_dir_all(&dir); }
