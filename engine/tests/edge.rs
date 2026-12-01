@@ -563,3 +563,9 @@ fn where_greater_than_filters_non_key_column() { let dir = temp_dir("wheregt"); 
 
 #[test]
 fn sum_over_updated_rows_uses_new_values() { let dir = temp_dir("sumupd"); let db = Database::open(&dir).unwrap(); q(&db, "CREATE TABLE t (id INT PRIMARY KEY, n INT)"); q(&db, "INSERT INTO t VALUES (1, 10)"); q(&db, "INSERT INTO t VALUES (2, 20)"); q(&db, "UPDATE t SET n = 25 WHERE id = 2"); let r = q(&db, "SELECT SUM(n) FROM t"); assert_eq!(r.rows[0][0], Value::Int(35)); let _ = std::fs::remove_dir_all(&dir); }
+
+#[test]
+fn count_star_drops_after_delete() { let dir = temp_dir("cntdel"); let db = Database::open(&dir).unwrap(); q(&db, "CREATE TABLE t (id INT PRIMARY KEY, n INT)"); q(&db, "INSERT INTO t VALUES (1, 10)"); q(&db, "INSERT INTO t VALUES (2, 20)"); q(&db, "DELETE FROM t WHERE id = 1"); let r = q(&db, "SELECT COUNT(*) FROM t"); assert_eq!(r.rows[0][0], Value::Int(1)); let _ = std::fs::remove_dir_all(&dir); }
+
+#[test]
+fn where_equals_on_non_key_finds_single_row() { let dir = temp_dir("wheneq"); let db = Database::open(&dir).unwrap(); q(&db, "CREATE TABLE t (id INT PRIMARY KEY, n INT)"); q(&db, "INSERT INTO t VALUES (1, 10)"); q(&db, "INSERT INTO t VALUES (2, 20)"); let r = q(&db, "SELECT id FROM t WHERE n = 20"); assert_eq!(r.rows.len(), 1); assert_eq!(r.rows[0][0], Value::Int(2)); let _ = std::fs::remove_dir_all(&dir); }
