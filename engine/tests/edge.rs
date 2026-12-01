@@ -691,3 +691,15 @@ fn delete_where_removes_only_match() { let dir = temp_dir("delonematch"); let db
 fn insert_negative_int_roundtrips() { let dir = temp_dir("negint"); let db = Database::open(&dir).unwrap(); q(&db, "CREATE TABLE t (id INT PRIMARY KEY, n INT)"); q(&db, "INSERT INTO t VALUES (1, -5)"); assert_eq!(q(&db, "SELECT n FROM t").rows[0][0], Value::Int(-5)); }
 #[test]
 fn select_distinct_removes_duplicates() { let dir = temp_dir("distinctdup"); let db = Database::open(&dir).unwrap(); q(&db, "CREATE TABLE t (id INT PRIMARY KEY, n INT)"); q(&db, "INSERT INTO t VALUES (1, 5)"); q(&db, "INSERT INTO t VALUES (2, 5)"); assert_eq!(q(&db, "SELECT DISTINCT n FROM t").rows.len(), 1); }
+#[test]
+fn reopen_preserves_updated_value() { let dir = temp_dir("reopenupd"); let db = Database::open(&dir).unwrap(); q(&db, "CREATE TABLE t (id INT PRIMARY KEY, n INT)"); q(&db, "INSERT INTO t VALUES (1, 5)"); execute(&db, "UPDATE t SET n = 9 WHERE id = 1").unwrap(); drop(db); let db2 = Database::open(&dir).unwrap(); assert_eq!(q(&db2, "SELECT n FROM t").rows[0][0], Value::Int(9)); }
+#[test]
+fn delete_all_then_reopen_is_empty() { let dir = temp_dir("delallreopen"); let db = Database::open(&dir).unwrap(); q(&db, "CREATE TABLE t (id INT PRIMARY KEY, n INT)"); q(&db, "INSERT INTO t VALUES (1, 5)"); q(&db, "INSERT INTO t VALUES (2, 6)"); execute(&db, "DELETE FROM t").unwrap(); drop(db); let db2 = Database::open(&dir).unwrap(); assert!(q(&db2, "SELECT n FROM t").rows.is_empty()); }
+#[test]
+fn count_with_where_counts_matches() { let dir = temp_dir("countwhere"); let db = Database::open(&dir).unwrap(); q(&db, "CREATE TABLE t (id INT PRIMARY KEY, n INT)"); q(&db, "INSERT INTO t VALUES (1, 5)"); q(&db, "INSERT INTO t VALUES (2, 25)"); assert_eq!(q(&db, "SELECT COUNT(*) FROM t WHERE n > 15").rows[0][0], Value::Int(1)); }
+#[test]
+fn order_by_asc_sorts_rows() { let dir = temp_dir("orderbyasc"); let db = Database::open(&dir).unwrap(); q(&db, "CREATE TABLE t (id INT PRIMARY KEY, n INT)"); q(&db, "INSERT INTO t VALUES (1, 9)"); q(&db, "INSERT INTO t VALUES (2, 4)"); assert_eq!(q(&db, "SELECT n FROM t ORDER BY n ASC").rows[0][0], Value::Int(4)); }
+#[test]
+fn sum_adds_all_values() { let dir = temp_dir("sumvals"); let db = Database::open(&dir).unwrap(); q(&db, "CREATE TABLE t (id INT PRIMARY KEY, n INT)"); q(&db, "INSERT INTO t VALUES (1, 10)"); q(&db, "INSERT INTO t VALUES (2, 20)"); assert_eq!(q(&db, "SELECT SUM(n) FROM t").rows[0][0], Value::Int(30)); }
+#[test]
+fn insert_zero_value_roundtrips() { let dir = temp_dir("zeroval"); let db = Database::open(&dir).unwrap(); q(&db, "CREATE TABLE t (id INT PRIMARY KEY, n INT)"); q(&db, "INSERT INTO t VALUES (0, 0)"); assert_eq!(q(&db, "SELECT n FROM t").rows[0][0], Value::Int(0)); }
