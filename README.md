@@ -4,7 +4,7 @@ a database engine im building from scratch in rust
 
 wip
 
-## how a reviewer can run this
+## how to run this
 
 the easy way (windows, no rust needed):
 1. download parth_db_demo.zip from the release page: https://github.com/Developer-Parth/parth_database/releases/tag/v0.1.0-demo
