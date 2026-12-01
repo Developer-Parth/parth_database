@@ -9,7 +9,7 @@ homepage: https://parthdatabase.vercel.app - demo, playground and build instruct
 ## how to run this
 
 the easy way (windows, no rust needed):
-1. download parth_db_demo.zip from the release page: https://github.com/Developer-Parth/parth_database/releases/tag/v0.1.0-demo
+1. download parth_db_demo.zip from the release page: https://github.com/Developer-Parth/parth_database/releases/tag/v0.1.1
 2. unzip it into a new folder
 3. run start.cmd (server listens on 127.0.0.1:8787 only, browser opens http://127.0.0.1:8787/)
 4. press Connect, address 127.0.0.1:8787, token reviewer-demo-token-2026
