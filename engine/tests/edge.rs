@@ -644,3 +644,11 @@ fn drop_then_recreate_table_works() { let dir = temp_dir("droprecreate"); let db
 fn update_missing_table_is_error() { let dir = temp_dir("updnotab"); let db = Database::open(&dir).unwrap(); assert!(execute(&db, "UPDATE t SET n = 1 WHERE id = 1").is_err()); let _ = std::fs::remove_dir_all(&dir); }
 #[test]
 fn delete_from_missing_table_is_error() { let dir = temp_dir("delmissingtab"); let db = Database::open(&dir).unwrap(); assert!(execute(&db, "DELETE FROM t WHERE id = 1").is_err()); let _ = std::fs::remove_dir_all(&dir); }
+#[test]
+fn select_where_no_match_is_empty() { let dir = temp_dir("wherenomatch"); let db = Database::open(&dir).unwrap(); q(&db, "CREATE TABLE t (id INT PRIMARY KEY, n INT)"); q(&db, "INSERT INTO t VALUES (1, 10)"); assert!(q(&db, "SELECT n FROM t WHERE id = 999").rows.is_empty()); let _ = std::fs::remove_dir_all(&dir); }
+#[test]
+fn insert_then_delete_all_leaves_zero_rows() { let dir = temp_dir("deleteallrows"); let db = Database::open(&dir).unwrap(); q(&db, "CREATE TABLE t (id INT PRIMARY KEY, n INT)"); q(&db, "INSERT INTO t VALUES (1, 10)"); q(&db, "DELETE FROM t WHERE id = 1"); assert!(q(&db, "SELECT n FROM t").rows.is_empty()); let _ = std::fs::remove_dir_all(&dir); }
+#[test]
+fn reopen_after_drop_table_is_gone() { let dir = temp_dir("dropreopen"); { let db = Database::open(&dir).unwrap(); q(&db, "CREATE TABLE t (id INT PRIMARY KEY, n INT)"); q(&db, "DROP TABLE t"); } let db = Database::open(&dir).unwrap(); assert!(execute(&db, "SELECT n FROM t").is_err()); let _ = std::fs::remove_dir_all(&dir); }
+#[test]
+fn multiple_tables_survive_reopen() { let dir = temp_dir("multitabreopen"); { let db = Database::open(&dir).unwrap(); q(&db, "CREATE TABLE t1 (id INT PRIMARY KEY, n INT)"); q(&db, "CREATE TABLE t2 (id INT PRIMARY KEY, n INT)"); q(&db, "INSERT INTO t1 VALUES (1, 10)"); q(&db, "INSERT INTO t2 VALUES (2, 20)"); } let db = Database::open(&dir).unwrap(); assert_eq!(q(&db, "SELECT n FROM t1").rows.len(), 1); assert_eq!(q(&db, "SELECT n FROM t2").rows.len(), 1); let _ = std::fs::remove_dir_all(&dir); }
