@@ -6,6 +6,8 @@ wip
 
 homepage: https://parthdatabase.vercel.app - demo, playground and build instructions live there
 
+![parth_db in-browser SQL playground](screenshots/playground.jpg)
+
 ## how to run this
 
 the easy way (windows, no rust needed):
