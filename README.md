@@ -30,3 +30,7 @@ the token is demo only. every table needs a PRIMARY KEY. if port 8787 is busy, c
 no install at all: in-browser playground at https://parthdatabase.vercel.app/playground/ (in memory, nothing saved).
 
 building from source: cd engine, set PARTH_DB_DIR, PARTH_DB_TOKEN (min 16 chars, server won't start without it) and PARTH_DB_ADDR, then cargo run.
+
+## AI usage
+
+AI was used for ideation and bug fixes.
